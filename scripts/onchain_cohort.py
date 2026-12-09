@@ -91,7 +91,7 @@ def do_day(d):
             break
         except RuntimeError as e:
             log(f"{d:%Y-%m-%d} attempt {attempt+1} failed (keyed={rpc.keyed}): {str(e)[:100]}")
-            if rpc.keyed and "429" not in str(e):
+            if rpc.keyed and "429" not in str(e) and "transport" not in str(e):   # network outages don't count
                 with lock:
                     state["keyed_fail_days"] += 1
                     if state["keyed_fail_days"] >= 3 and not state["force_public"]:

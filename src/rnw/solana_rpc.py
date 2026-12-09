@@ -59,19 +59,31 @@ class SolanaRPC:
                 self.min_gap = max(self.base_gap, self.min_gap * 0.8)   # recover: 2.0s -> base in ~250 OK calls
                 self._ok_streak = 0
 
-    def call(self, method, params, retries=20):
-        for attempt in range(retries + 1):
+    def call(self, method, params, retries=20, offline_wait_s=8 * 3600):
+        """Retries 429/RPC errors up to `retries`; transport errors (network down) wait up to `offline_wait_s`
+        without using up retries, so a local outage pauses the run instead of failing days."""
+        attempt, offline_since = 0, None
+        while True:
             self._throttle()
             with self._lock:
                 self.by_method[method] = self.by_method.get(method, 0) + 1   # every HTTP request (incl. retries)
             try:
                 r = self.s.post(self._url, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=60)
                 j = r.json() if r.status_code != 429 else {"error": {"code": 429}}
-            except (requests.RequestException, ValueError) as e:
-                j = {"error": {"code": f"transport:{type(e).__name__}"}}   # no URL in the message
+            except requests.RequestException as e:
+                j = {"error": {"code": f"transport:{type(e).__name__}"}}   # network; no URL in the message
+            except ValueError:
+                j = {"error": {"code": "badjson"}}                          # e.g. HTML error page: normal retry
             if "error" not in j:
                 self._on_ok()
                 return j["result"]
+            if str(j["error"].get("code", "")).startswith("transport:"):
+                offline_since = offline_since or time.monotonic()
+                if time.monotonic() - offline_since < offline_wait_s:
+                    time.sleep(30)
+                    continue
+            else:
+                offline_since = None
             is429 = j["error"].get("code") in (429, -32429) or "Too many" in str(j["error"].get("message", ""))
             if is429:
                 self._on_429()
@@ -79,6 +91,7 @@ class SolanaRPC:
             if attempt == retries or permanent:     # e.g. method/archival not available on this plan
                 raise RuntimeError(f"RPC {method} failed: code={j['error'].get('code')} msg={str(j['error'].get('message',''))[:120]}")
             time.sleep(min(60, 2 * 1.4 ** attempt) if is429 else min(30, 1.5 ** attempt))
+            attempt += 1
 
     def token_supply(self, mint) -> tuple[int, int, float]:
         v = self.call("getTokenSupply", [mint])["value"]
