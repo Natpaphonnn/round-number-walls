@@ -115,8 +115,24 @@ def do_day(d):
     return st
 
 
+def heartbeat():
+    """Every 60 s: request rate, 429s and current gap, so a slow run is visible before a day completes."""
+    last = 0
+    while True:
+        time.sleep(60)
+        c = state["rpc"]
+        if c is None:
+            continue
+        book()
+        n = c.calls
+        log(f"heartbeat keyed={c.keyed} req/min={n - last} 429s={c.n_429} gap={c.min_gap:.3f}s days_done={prog['done']}/{prog['todo']} "
+            f"keyed_requests_total={led['keyed_requests_total']:,}")
+        last = n
+
+
 todo = [d for d in days if not ((OUT / f"{d:%Y-%m-%d}.parquet").exists() and (OUT / f"{d:%Y-%m-%d}.json").exists())]
 prog = {"done": 0, "todo": len(todo), "t0": time.time()}
+threading.Thread(target=heartbeat, daemon=True).start()
 log(f"days={len(days)} already_done={len(days) - len(todo)} to_do={len(todo)} workers={args.workers}")
 with ThreadPoolExecutor(args.workers) as ex:
     res = list(ex.map(do_day, days))

@@ -48,13 +48,13 @@ class SolanaRPC:
         with self._lock:
             self.n_429 += 1
             self._ok_streak = 0
-            self.min_gap = min(2.0, self.min_gap * 1.5)          # adaptive: slow down on 429
+            self.min_gap = min(2.0, max(self.min_gap * 1.5, self.base_gap * 1.5))   # adaptive: slow down on 429
 
     def _on_ok(self):
         with self._lock:
             self._ok_streak += 1
-            if self._ok_streak >= 50 and self.min_gap > self.base_gap:
-                self.min_gap = max(self.base_gap, self.min_gap * 0.9)   # recover slowly
+            if self._ok_streak >= 20 and self.min_gap > self.base_gap:
+                self.min_gap = max(self.base_gap, self.min_gap * 0.8)   # recover: 2.0s -> base in ~250 OK calls
                 self._ok_streak = 0
 
     def call(self, method, params, retries=20):
