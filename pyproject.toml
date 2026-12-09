@@ -1,0 +1,26 @@
+[project]
+name = "round-number-walls"
+version = "0.1.0"
+description = "The $1M Wall: do Solana tokens stall just below round market caps?"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "pyarrow>=15",
+  "statsmodels>=0.14",
+  "requests>=2.31",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rnw"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

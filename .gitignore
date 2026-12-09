@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+# raw / cached data (never commit raw CoinGecko price data)
+data/
+cache/
+*.parquet
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# local-only notes
+notes/AGENT_PROMPT_*.md
