@@ -1,34 +1,37 @@
-# STATUS: end of session 9 Dec 2026 (Bangkok time)
+# STATUS: 9 Dec 2026, ~04:30 UTC (session 1, continuing)
 
 ## Done
-- **Step 0, prior art:** `notes/prior_art.md`. No prior study of market-cap bunching at round levels; the idea appears new.
-- **Repo:** git initialised; private GitHub repo `round-number-walls` created; pre-push safety hook installed (`scripts/prepush_check.sh`).
-- **Endpoints:** checked against the CoinGecko docs MCP (queried over HTTP, since the MCP tools need a Claude Code restart).
-  - megafilter: Analyst+, 20 per page, pool-age-hour filters; docs don't say whether dead pools are returned.
-  - pool OHLCV: day / hour / minute, ≤1000 rows and ≤6 months per call, Analyst history from Sep 2021.
-  - token OHLCV uses the *currently* most liquid pool, so not suitable here.
-  - `tokens/multi` gives `normalized_total_supply`; `/coins/solana/market_chart/range` supports `interval=hourly`.
-- **On-chain facts:**
-  - pump.fun graduation = **410.88 SOL** market cap (Global account).
-  - PumpSwap has **25 fee tiers** keyed to market cap in SOL (`data_public/pumpswap_fee_tiers_2026-12-09.csv`).
-  - The **9,820 SOL tier sits ≈ $1M at SOL ≈ $100**, a possible confound. The prereg adds a separation test.
-  - Public Solana RPC: `getTokenSupply` works for single calls; batched requests are rejected with 429. `getMultipleAccounts` returns the same supply.
-- **notes/prereg.md:** DRAFT v0.2, written to the FABLE R2 spec. **Not tagged.** Open points for R3 are in §11.
-- **Estimator + tests:** `src/rnw/estimator.py` and `src/rnw/mcap.py`; 23 network-free tests pass.
-  - Synthetic, no wall: raw ratio 1.11 (α=1) / 1.31 (α=2.6), but W = 1.006 / 1.014.
-  - Known wall: W = 1.476 vs true 1.476, and 2.288 vs 2.270.
-  - Bootstrap (n = 120k, clustered by day): null CI (0.97, 1.07); wall CI (2.02, 2.25) covers the true value 2.03.
+- prior_art.md; private repo; pre-push hook.
+- **prereg v1.0 tagged `prereg-v1` (f14d5e9) and pushed** before any peak pull. Includes FABLE R3 fixes 1–11. SOL range checked against CoinGecko hourly data (§7).
+- Code fixes from R3 done; 36 tests pass. Pipeline committed (3f8a9a4).
+  - `scripts/discover.py`: list A (trade sampling) + list B (megafilter), then the union cohort.
+  - `scripts/blinded_count.py`: takes any pool list; screen, supply, fine pulls; prints counts only; refuses to run without the tag.
 
-## Blocked / needs Nat
-1. **`.env` key is EMPTY.** I created `.env` with `COINGECKO_API_KEY=`. Nat needs to paste the Analyst key. No CoinGecko calls have been made.
-2. **Trading project's megafilter-completeness result** (prereg §1.4c): needed before the cohort extension rule is final.
-3. **FABLE R3 review** of `notes/prereg.md`, then tag `prereg-v1`.
+## Completeness probe (pre-tag; pool lists and OHLCV row counts only, no prices)
+Independent list = on-chain pump.fun `migrate` instructions (migration account 39azUY…jUJjg), three fixed 3 h windows.
 
-## Next (10 Dec)
-- Snapshot must be ≥ 10 Dec 00:00 UTC (40-day rule with cohort end 31 Oct).
-- Write the fetch client (≤180 RPM, parquet cache with fetch timestamps), megafilter discovery, daily screen, hourly/minute peak pull, `getTokenSupply`, and `scripts/blinded_count.py` (counts only).
-- After the tag: estimator on real peaks, rddensity / McCrary cross-check, Streamlit v1.
+| Window (UTC) | On-chain migrations | Megafilter PumpSwap pools | In both | On-chain pools known to CG `pools/multi` | Daily OHLCV present (sample of 10) |
+|---|---|---|---|---|---|
+| 19 Aug 12:00 +3h | 18 | 6 | **0** | 18/18 | 10/10 |
+| 17 Sep 02:00 +3h | 19 | 13 | **0** | 19/19 | 10/10 |
+| 14 Oct 19:00 +3h | 42 | 21 | **0** | 42/42 | 10/10 |
 
-## Notes
-- Nothing raw is committed. `notes/AGENT_PROMPT_*.md` are gitignored on purpose (local instructions).
-- Analyst API credit used this session: 0 calls.
+- Follow-up: **none** of the 79 on-chain migration pools, and none of their mints, appear anywhere in the full Aug–Oct megafilter list (6,074 PumpSwap pools).
+- CoinGecko lists them as `pumpswap` with `pool_created_at` within ±10 s of the on-chain block time.
+- **Megafilter coverage of graduated pump.fun tokens in this sample: 0/79.**
+- CoinGecko calls used by the probe itself: ≈41. The ledger delta of 714 included the discovery job running at the same time.
+
+## Running
+- Discovery started 04:12 UTC. The megafilter list (B) is done: 6,074 pools, 448 calls. Trade sampling (A) is in progress.
+- The blinded count is queued to start automatically after discovery ends and after 10 Dec 00:01 UTC (40-day snapshot rule). Logs: `data/meta/discover.log`, `data/meta/blinded_count.log`.
+
+## Observations
+- trades/range returns newest first. 300 trades cover only the last second of the minute, so each sampled "minute" is really about 2 seconds of trading.
+
+## Decisions pending (Nat / FABLE)
+- Megafilter covers 0/79 graduates in the probe. The two-list Chapman check (prereg §1.1) will be uninformative: overlap ≈ 0 makes N̂ blow up. The probe-window on-chain coverage (§1.6) becomes the only real coverage measure.
+- Option (a), a complete on-chain migration list, now looks much more valuable. It needs ≈110 RPC calls per window-hour, roughly 2,200 h of window in total; too slow on public RPC unless run for about a day or on a paid RPC.
+- Clean-subsample bounds: R3 bounds decide the headline; strict bounds are a named check (prereg §7).
+
+## Calls
+- CoinGecko ledger before discovery: ≈40. Live total: `wc -l data/meta/cg_call_ledger.jsonl`.
