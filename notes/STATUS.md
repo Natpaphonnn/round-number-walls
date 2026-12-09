@@ -41,3 +41,17 @@ Independent list = on-chain pump.fun `migrate` instructions (migration account 3
 
 ## Calls
 - CoinGecko ledger before discovery: ≈40. Live total: `wc -l data/meta/cg_call_ledger.jsonl`.
+
+## On-chain graduate list: COMPLETE (9 Dec 15:36 UTC, parser v1.2)
+- **102,544 pump.fun→PumpSwap graduations**, 1 Aug – 31 Oct 2026, one pool per mint: **Aug 34,414 · Sep 34,121 · Oct 34,009**.
+  - Per day: median 1,107, min 752 (28 Oct), max 1,630 (3 Oct).
+  - By instruction: `migrate_v2` 95,791, `migrate` 6,753.
+- **v1.2 validation:**
+  - (i) Probe windows with the v1.2 parser: 19 Aug 12–15 UTC = **139**, 17 Sep 02–05 = **141**, 14 Oct 19–22 = **193**. The v1.1 parser had given 18, 19 and 42.
+  - (ii) Union pump-mint PumpSwap pools vs the list:
+    - 1 Aug: 170 of 178 on the list. All 8 missing were checked on-chain, and all are user `CreatePool` pools (not graduations).
+    - 4 Aug: 222 of 232 on the list. Of the 10 missing, 9 are `CreatePool` and 1 has history too long to reach its creation.
+    - **0 enumeration failures.**
+- **Helius:** 161,154 requests (≈ credits): `getTransaction` 157,241, `getSignaturesForAddress` 2,422, slot search 1,491. 0 public-RPC requests. No watchdog restarts.
+- **Screen (prereg v1.2 A4):** p = min(1, 100,000 / 102,544) = 0.9752, so about 100k pools, screened in hash order.
+- **Start rule (prereg v1.3):** the waiter will start the screen and blinded count at **10 Dec 00:01 UTC** on the on-chain cohort, because the list is already complete.
