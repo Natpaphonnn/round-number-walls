@@ -15,6 +15,7 @@ from rnw import config, sources
 from rnw.solana_rpc import SolanaRPC
 
 OUT = config.RAW / "onchain_migrations"
+PARSER = "v1.2"   # migrate + migrate_v2 (prereg v1.2); day files from older parsers are redone
 COHORT_FILE = config.DERIVED / "cohort_onchain.parquet"
 
 
@@ -80,7 +81,7 @@ def client():
 
 def do_day(d):
     f, fj = OUT / f"{d:%Y-%m-%d}.parquet", OUT / f"{d:%Y-%m-%d}.json"
-    if f.exists() and fj.exists():
+    if f.exists() and fj.exists() and json.loads(fj.read_text()).get("parser") == PARSER:
         return json.loads(fj.read_text())
     t0 = int(d.timestamp()); t1 = t0 + 86400
     rpc = client(); c0 = rpc.calls; st = {}
@@ -101,6 +102,8 @@ def do_day(d):
         return {"day": f"{d:%Y-%m-%d}", "error": True}
     df["fetched_at"] = int(time.time())
     df.to_parquet(f)
+    st.update(parser=PARSER, n_migrate_v1=int((df.source == "onchain_migrate").sum()) if len(df) else 0,
+              n_migrate_v2=int((df.source == "onchain_migrate_v2").sum()) if len(df) else 0)
     st.update(day=f"{d:%Y-%m-%d}", migrations=len(df), rpc_calls_approx=rpc.calls - c0, keyed=state["keyed"])
     fj.write_text(json.dumps(st))
     book()
@@ -130,7 +133,12 @@ def heartbeat():
         last = n
 
 
-todo = [d for d in days if not ((OUT / f"{d:%Y-%m-%d}.parquet").exists() and (OUT / f"{d:%Y-%m-%d}.json").exists())]
+def done(d):
+    fj = OUT / f"{d:%Y-%m-%d}.json"
+    return (OUT / f"{d:%Y-%m-%d}.parquet").exists() and fj.exists() and json.loads(fj.read_text()).get("parser") == PARSER
+
+
+todo = [d for d in days if not done(d)]
 prog = {"done": 0, "todo": len(todo), "t0": time.time()}
 threading.Thread(target=heartbeat, daemon=True).start()
 log(f"days={len(days)} already_done={len(days) - len(todo)} to_do={len(todo)} workers={args.workers}")

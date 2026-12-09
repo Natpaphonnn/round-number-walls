@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .solana_rpc import MIGRATE_DISCRIMINATOR, PUMP_PROGRAM, PUMP_WITHDRAW_AUTHORITY, WSOL, SolanaRPC
+from .solana_rpc import MIGRATE_DISCRIMINATORS, PUMP_AMM, PUMP_PROGRAM, PUMP_WITHDRAW_AUTHORITY, WSOL, SolanaRPC
 
 POOL_COLS = ["pool_address", "base_mint", "quote_mint", "dex", "pool_created_at", "source"]
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -100,10 +100,17 @@ def parse_migration_tx(tx: dict) -> dict | None:
         if keys[ix["programIdIndex"]] != PUMP_PROGRAM:
             continue
         data = b58decode(ix["data"])
-        if data[:8] == MIGRATE_DISCRIMINATOR and len(ix["accounts"]) >= 10:
-            acc = [keys[i] for i in ix["accounts"]]
-            return {"pool_address": acc[9], "base_mint": acc[2], "quote_mint": WSOL, "dex": "pumpswap",
-                    "pool_created_at": int(tx["blockTime"]), "source": "onchain_migrate"}
+        kind = MIGRATE_DISCRIMINATORS.get(bytes(data[:8]))
+        if kind is None or len(ix["accounts"]) < 10:
+            continue
+        acc = [keys[i] for i in ix["accounts"]]
+        # both layouts: [global, withdraw_authority, mint, ...]; the pool is the account right after the
+        # PumpSwap program id (index 9 for `migrate`, 10 for `migrate_v2`)
+        if acc[1] != PUMP_WITHDRAW_AUTHORITY or PUMP_AMM not in acc[:-1]:
+            continue
+        pool = acc[acc.index(PUMP_AMM) + 1]
+        return {"pool_address": pool, "base_mint": acc[2], "quote_mint": WSOL, "dex": "pumpswap",
+                "pool_created_at": int(tx["blockTime"]), "source": f"onchain_{kind}"}
     return None
 
 

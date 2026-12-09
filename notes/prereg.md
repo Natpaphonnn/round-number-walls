@@ -320,5 +320,27 @@ The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample 
 
 **Unchanged:** everything else, including the call budget (≤ 150k CoinGecko calls, ≤ 180 RPM), the snapshot rule, the estimator, thresholds, verdicts and presentation.
 
+## Amendment v1.2 (9 Dec 2026, ~06:00 UTC; written before the screen and blinded count; still no peaks, histograms or ratios on real data)
+
+### A3. Enumeration fix: pump.fun has two migration instructions (amends A2)
+**What was wrong.** A2's parser recognised only `migrate` (discriminator `9beae792ec9ea21e`). In Aug–Oct 2026 nearly all graduations use **`migrate_v2`** (`bbcb121fceedfe29` = sha256("global:migrate_v2")[:8]). This was found by a sanity check against the union cohort. On 1 and 4 Aug the v1.1 parser found 81 and 55 graduations, while the union alone held 178 and 232 pump-mint PumpSwap pools created those days (162 and 220 not on the list).
+- Spot check of the missing pools: one was a `MigrateV2` graduation, one a PumpSwap pool created directly by a user (`CreatePool`, not a graduation), and two had creation history too long to reach.
+- In a sample of 120 successful transactions on `39azUY…` (4 Aug): 117 were `MigrateV2`, 2 were `Migrate`, and 1 was other.
+- The Block (29 Jul 2026) reports a jump in pump.fun's graduation rate after its "BOOST" launch change. The timing fits a new migration path.
+
+**Fix.**
+- A migration is any successful transaction containing a pump-program instruction with either discriminator, as a top-level instruction or a CPI, whose account #1 is `39azUY…`.
+- In both layouts the mint is account #2. The pool is the account immediately after the PumpSwap program id: #9 for `migrate`, #10 for `migrate_v2`.
+- Tests are in `tests/test_sources.py`, and the parser was checked on one real transaction of each kind. The signature walk is unchanged: `39azUY…` is account #1 in both instructions.
+- Every day is re-run with this parser. Day files record `parser = "v1.2"` and counts by instruction. Files from the v1.1 parser are kept aside in `data/raw/onchain_migrations_parser_v1_0/` and are not used.
+
+**Validation (replaces A2's 18/19/42 check).** Those three numbers came from the v1.1 parser, so they were undercounts and cannot validate completeness. Instead:
+- (i) Report the v1.2 counts for the same three windows.
+- (ii) For 1 Aug and 4 Aug, every union pump-mint PumpSwap pool missing from the v1.2 list is checked on-chain, up to 20 per day. A missing pool whose creation transaction is a `migrate` or `migrate_v2` counts as an enumeration failure and is reported.
+
+**RPC cost.** About 1,850 requests per day (about 1,800 `getTransaction` plus signature pages), so about 170,000 for 92 days on the Helius free plan (1 credit each; plan cap 1M/month; run cap 500k). The run takes about 10 h at about 290 requests/min.
+
+**Fallback unchanged.** If the v1.2 list is not complete at 10 Dec 00:01 UTC, the v1 union is used as tagged.
+
 ## Deviations after the tag
-None besides Amendment v1.1.
+Amendments v1.1 and v1.2 above.

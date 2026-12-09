@@ -5,7 +5,8 @@ data/derived/peaks_blind.parquet (gitignored, not opened by people), and prints 
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-import argparse, json, subprocess, time
+import argparse
+import json, subprocess, time
 from datetime import datetime, timezone
 
 import numpy as np
@@ -34,8 +35,10 @@ if "prereg-v1" not in tags:
 def onchain_complete(start="2026-08-01", end="2026-11-01"):
     d = config.RAW / "onchain_migrations"
     days = pd.date_range(start, end, freq="D", inclusive="left")
-    missing = [f"{x:%Y-%m-%d}" for x in days
-               if not ((d / f"{x:%Y-%m-%d}.parquet").exists() and (d / f"{x:%Y-%m-%d}.json").exists())]
+    def ok(x):
+        fj = d / f"{x:%Y-%m-%d}.json"
+        return (d / f"{x:%Y-%m-%d}.parquet").exists() and fj.exists() and json.loads(fj.read_text()).get("parser") == "v1.2"
+    missing = [f"{x:%Y-%m-%d}" for x in days if not ok(x)]
     return not missing, missing, days, d
 
 
