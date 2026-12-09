@@ -19,7 +19,7 @@
 Why the headline is the *normalised* ratio: peak market caps fall steeply with size, so even with no wall more tokens peak just below any level than just above it. A raw ratio of about 1.1–1.3 is expected by chance. W divides the observed below/above ratio by the ratio a smooth curve predicts, so W = 1 means no wall.
 
 ## How it works
-1. **Cohort (Solana on-chain).** Every pump.fun `migrate` instruction from 1 Aug to 31 Oct 2026, found through the migration account `39azUY…jUJjg`, gives each graduate's PumpSwap pool and mint. Cohort source used: {{RESULT_COHORT_SOURCE}}.
+1. **Cohort (Solana on-chain).** Every pump.fun `migrate` / `migrate_v2` instruction from 1 Aug to 31 Oct 2026, found through the migration account `39azUY…jUJjg`, gives each graduate's PumpSwap pool and mint. Cohort source used: {{RESULT_COHORT_SOURCE}}.
 2. **Peaks (CoinGecko).** Daily OHLCV screens every pool. For tokens that ever traded above $250k, branch-and-bound over hourly and minute candles finds the highest 1-minute close with at least $500 traded.
 3. **Market cap (Solana RPC).** Price × total supply from `getTokenSupply`, not an assumed 1B; tokens deviating by more than 0.1% are flagged.
 4. **Estimator.** Poisson fit of a cubic to peak counts in 5% log bins, leaving out windows around round levels, plus a token bootstrap clustered by launch day (2,000 draws). Checks: placebos, $500k/$5M/$10M, and a SOL-denominated version, because $1M ≈ 10,000 SOL when SOL ≈ $100.
@@ -39,7 +39,7 @@ Why the headline is the *normalised* ratio: peak market caps fall steeply with s
 All raw responses are cached locally and never committed; only derived aggregates (`results/aggregates.json`) are in the repo. CoinGecko calls used: {{RESULT_CALLS}}.
 
 ## How Solana is used
-- **On-chain graduate list:** `getSignaturesForAddress` on the pump.fun migration account, plus `getTransaction` for each signature, decoding the pump program's `migrate` instruction (pool = account #9, mint = account #2). This is the complete cohort. CoinGecko's screener returned 0 of 79 graduates in our probe.
+- **On-chain graduate list:** `getSignaturesForAddress` on the pump.fun migration account, plus `getTransaction` for each signature, decoding the pump program's `migrate` and `migrate_v2` instructions (mint = account #2; pool = the account after the PumpSwap program). This is the complete graduate list; a deterministic hash subsample of it is screened. CoinGecko's screener returned 0 of 79 graduates in our probe.
 - **Supply:** `getTokenSupply` for every token above the $250k screen (market cap = price × on-chain supply).
 - **Protocol constants read on-chain:**
   - pump.fun `Global` account: bonding-curve reserves, so graduation = 410.88 SOL market cap;
@@ -47,7 +47,8 @@ All raw responses are cached locally and never committed; only derived aggregate
 
 ## Pre-registration
 - [`prereg-v1`](../../tree/prereg-v1) (`{{RESULT_PREREG_V1}}`) was tagged before any peak was pulled.
-- [`prereg-v1.1`](../../tree/prereg-v1.1) (`{{RESULT_PREREG_V11}}`) amends the cohort source to the on-chain list and adds the clean-subsample rule. It was tagged before the screen started.
+- [`prereg-v1.1`](../../tree/prereg-v1.1) (`{{RESULT_PREREG_V11}}`) amends the cohort source to the on-chain list and adds the clean-subsample rule.
+- [`prereg-v1.2`](../../tree/prereg-v1.2) (`{{RESULT_PREREG_V12}}`) fixes the on-chain enumeration (pump.fun's `migrate_v2` instruction, used by most graduations from late July 2026) and screens a deterministic hash subsample of about 100k graduates to stay within the CoinGecko call budget. Both amendments were tagged before the screen started.
 - The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
 
 ## Limitations

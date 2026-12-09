@@ -1,9 +1,10 @@
 {
  "synthetic": true,
- "generated_utc": "2026-12-09T04:44:43+00:00",
+ "generated_utc": "2026-12-09T06:17:09+00:00",
  "prereg_tags": {
   "prereg-v1": "f14d5e9",
-  "prereg-v1.1": "091fb0a"
+  "prereg-v1.1": "091fb0a",
+  "prereg-v1.2": "0ac1ccc"
  },
  "cohort": {
   "source": "SYNTHETIC",
@@ -206,6 +207,8 @@
   "n_placebos_counted": 13,
   "verdict": "Wall"
  },
+ "pooled": null,
+ "lead": "primary",
  "family": [
   {
    "T": 500000.0,

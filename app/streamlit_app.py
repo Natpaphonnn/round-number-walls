@@ -295,11 +295,11 @@ def page_check():
 def page_method():
     st.header("Method & limitations")
     st.markdown(f"""
-**Pre-registered** before any peak was looked at: [`prereg-v1`]({REPO}/tree/prereg-v1) and amendment
-[`prereg-v1.1`]({REPO}/tree/prereg-v1.1) (`notes/prereg.md`).
+**Pre-registered** before any peak was looked at: [`prereg-v1`]({REPO}/tree/prereg-v1) and amendments
+[`prereg-v1.1`]({REPO}/tree/prereg-v1.1) and [`prereg-v1.2`]({REPO}/tree/prereg-v1.2) (`notes/prereg.md`).
 
-**Cohort.** Every pump.fun → PumpSwap graduation between 1 Aug and 31 Oct 2026, read from the pump.fun `migrate`
-instructions on Solana. CoinGecko's pool screener (megafilter) returned none of 79 graduates in a probe, so it is
+**Cohort.** Every pump.fun → PumpSwap graduation between 1 Aug and 31 Oct 2026, read from the pump.fun `migrate` and
+`migrate_v2` instructions on Solana; a deterministic hash subsample of about 100k is priced (CoinGecko call budget). CoinGecko's pool screener (megafilter) returned none of 79 graduates in a probe, so it is
 used only as a coverage check, together with tokens found by sampling CoinGecko trade history.
 
 **Peak.** Each token's highest 1-minute close with at least $500 traded in that minute (CoinGecko pool OHLCV),
