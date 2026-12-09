@@ -258,6 +258,14 @@ def verdict(W: float, ci: tuple[float, float], n_per_side_min: int, z_rank_from_
     return "Not enough tokens to tell"
 
 
+def clean_subsample_verdict(verdict_r3: str, verdict_strict: str) -> str:
+    """Amendment v1.1 A1: the R3 bounds decide, but 'Reverse' on the clean subsample stands only if it also
+    holds under the strict bounds; otherwise 'not separable'."""
+    if verdict_r3 == "Reverse" and verdict_strict != "Reverse":
+        return "not separable"
+    return verdict_r3
+
+
 def placebo_grid(lo: float = 80_000.0, hi: float = 12_000_000.0, step: float = 0.05,
                  skip_below: float = 0.25, skip_above: float = 0.20, round_levels=ROUND_LEVELS,
                  data_floor_usd: float | None = None, half: float = 0.6):

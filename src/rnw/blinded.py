@@ -71,6 +71,13 @@ def blinded_counts(peaks: pd.DataFrame) -> dict:
     out["two_list_screened_0.5T_2T_at_1M"] = two_list(sw) if len(sw) else {}
     sw["month"] = pd.to_datetime(sw.pool_created_at, unit="s", utc=True).dt.strftime("%Y-%m")
     out["two_list_by_month"] = {m: two_list(g) for m, g in sw.groupby("month")}
+    if "in_onchain_list" in peaks.columns:   # Amendment v1.1: coverage of the union against the complete list
+        on = sw[sw.in_onchain_list.astype(bool)]
+        cov = lambda g: {"n_onchain": len(g), "share_found_by_trades": float(g.found_by_trades.mean()) if len(g) else np.nan,
+                         "share_found_by_megafilter": float(g.found_by_megafilter.mean()) if len(g) else np.nan,
+                         "share_found_by_union": float((g.found_by_trades | g.found_by_megafilter).mean()) if len(g) else np.nan}
+        out["coverage_vs_onchain_screened_0.5T_2T_at_1M"] = cov(on)
+        out["coverage_vs_onchain_by_month"] = {m: cov(g) for m, g in on.groupby("month")}
     return out
 
 

@@ -139,25 +139,37 @@ def slot_at_time(rpc: SolanaRPC, t: int, ref_slot: int | None = None) -> int:
     return lo
 
 
-def onchain_migrations(rpc: SolanaRPC, t0: int, t1: int, ref_slot: int | None = None) -> pd.DataFrame:
+def onchain_migrations(rpc: SolanaRPC, t0: int, t1: int, ref_slot: int | None = None, stats: dict | None = None) -> pd.DataFrame:
     """pump.fun->PumpSwap migrations with block time in [t0, t1), from the migrate instructions.
     Walks getSignaturesForAddress(withdraw_authority) backwards starting from a block at t1."""
+    stats = stats if stats is not None else {}
+    stats.update(sigs_scanned=0, sigs_failed=0, tx_fetched=0, sig_pages=0)
     start_sig = rpc.first_signature_in_block(slot_at_time(rpc, t1 + 60, ref_slot))
     rows, before = [], start_sig
     while True:
         sigs = rpc.signatures(PUMP_WITHDRAW_AUTHORITY, before=before, limit=1000)
+        stats["sig_pages"] += 1
         if not sigs:
             break
         for s in sigs:
             bt = s.get("blockTime")
-            if bt is None or s.get("err") is not None or bt >= t1:
-                continue
-            if bt < t0:
+            if bt is not None and bt < t0:
                 break
+            if bt is None or bt >= t1:
+                continue
+            stats["sigs_scanned"] += 1
+            if s.get("err") is not None:
+                stats["sigs_failed"] += 1
+                continue
+            stats["tx_fetched"] += 1
             rec = parse_migration_tx(rpc.transaction(s["signature"]))
             if rec:
+                rec["signature"] = s["signature"]
                 rows.append(rec)
         if sigs[-1].get("blockTime") is not None and sigs[-1]["blockTime"] < t0:
             break
         before = sigs[-1]["signature"]
-    return normalise(pd.DataFrame(rows, columns=POOL_COLS)) if rows else empty_pool_list()
+    if not rows:
+        return empty_pool_list()
+    df = pd.DataFrame(rows)
+    return normalise(df).merge(df[["pool_address", "signature"]], on="pool_address", how="left")

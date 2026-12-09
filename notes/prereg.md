@@ -1,5 +1,5 @@
 # Pre-registration: "The $1M Wall" (repo `round-number-walls`)
-**Status: v1.0, 9 Dec 2026. Incorporates FABLE R3 (Q1–Q8). To be tagged `prereg-v1` before any real-data peak pull or count script runs.**
+**Status: v1.0 tagged `prereg-v1` (9 Dec 2026). Amendment v1.1 (bottom of this file) tagged `prereg-v1.1` before the screen/blinded count starts at 10 Dec 00:01 UTC.**
 Nothing that depends on peak levels has been computed. The only real data fetched before the tag:
 - hourly SOLUSD;
 - on-chain pump.fun constants and fee tiers;
@@ -287,5 +287,38 @@ In that last case the page adds that the take-profit implication is the same whi
 4. Pass-through uses T·e^{−0.10} (0.905T), not 0.9T, so the level aligns with bin edges.
 5. Defined "USD wall" and "SOL wall" for the attribution headlines (§7).
 
+## Amendment v1.1 (9 Dec 2026, written before the screen and blinded count; no peaks, histograms or ratios on real data have been computed)
+
+Reason: the completeness probe (`notes/STATUS.md`) found megafilter returned **0 of 79** on-chain pump.fun→PumpSwap migrations in three fixed 3-hour windows. None of the 79 appear anywhere in megafilter's whole Aug–Oct list of 6,074 PumpSwap pools. CoinGecko knows all 79 as `pumpswap` pools (`pools/multi`), with creation times within ±10 s of the block time, and serves their OHLCV.
+
+### A1. Clean-subsample "Reverse" (amends §7)
+The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample headline. A **"Reverse"** verdict on the clean subsample is reported only if it **also** holds under the strict bounds ($81.87 / $122.14). Otherwise that clean-subsample result is reported as **"not separable"**. Code: `estimator.clean_subsample_verdict`.
+
+### A2. Primary cohort = complete on-chain graduate list (amends §1.1, §1.4, §1.6, §8)
+
+**Primary cohort:**
+- **Every pump.fun→PumpSwap migration** with block time in **1 Aug – 31 Oct 2026 UTC**, i.e. every successful transaction containing the pump program's `migrate` instruction (discriminator `9beae792ec9ea21e`).
+- Found by walking `getSignaturesForAddress` on the migration account **`39azUYFWPz3VHgKCf3VChUwbpURdCHRxjWVowf5jUJjg`** (= pump `Global.withdraw_authority`, a writable account in every `migrate`), then `getTransaction` for each successful signature, top-level and inner instructions.
+- Pool = `migrate` account #9 (the PumpSwap pool); token = account #2 (mint); creation time = block time; one pool per mint, the first migration.
+- **Priced via CoinGecko** pool OHLCV exactly as in §3. Migration pools that CoinGecko doesn't know or price are counted and reported, and excluded.
+
+**Validation (pre-stated):** the list must reproduce the three probe windows exactly (18, 19 and 42 migrations). Any mismatch is reported.
+
+**RPC cost and rate:**
+- About 1,500 signatures per day on the migration account. Per day: 2 signature pages, about 1,400 `getTransaction` calls and about 25 slot-search calls, so about **1,430 RPC calls per day** and **about 130,000 for the 92 days**.
+- Rate: public mainnet-beta RPC at ≤ 4 requests/s (its per-method limit is about 40 per 10 s), giving roughly 9–10 h. If `SOLANA_RPC_URL` (a free-plan key) is set in `.env`, the client switches to it at ≤ 8 requests/s, below free-plan limits of 10–15 RPS. The endpoint URL is never printed or logged.
+- 429 responses are counted and backed off.
+- **Resumable per UTC day:** `data/raw/onchain_migrations/YYYY-MM-DD.parquet` plus a stats `.json` per day. Script: `scripts/onchain_cohort.py`. No CoinGecko calls.
+
+**Secondary / coverage check:** the v1 union (trade-minute sampling ∪ megafilter) is no longer the cohort. It becomes a **coverage check against a complete list**. Among on-chain cohort tokens with **screened** peak in [0.5T, 2T] at $1M, report the share found by trades, by megafilter and by the union, overall and per creation month. The Chapman two-list figures are still printed, but the direct shares replace them as the coverage measure. Robustness "W for union-found tokens" is kept. Union pools that are not migration pools (e.g. user-created PumpSwap pools) are **not** screened.
+
+**Fallback (pre-stated):**
+- If the on-chain list is **not complete** at **10 Dec 2026 00:01 UTC**, meaning any of the 92 day files is missing or errored, the screen and blinded count run on the **v1 union exactly as tagged in prereg-v1**, and the output says so.
+- `scripts/blinded_count.py` makes this choice mechanically at start and writes `cohort_source` into its output.
+
+**Extension rule (§1.4) under A2:** extra months use the on-chain list for that month if it can be completed before its screen starts; otherwise the union for that month. The source is reported per month.
+
+**Unchanged:** everything else, including the call budget (≤ 150k CoinGecko calls, ≤ 180 RPM), the snapshot rule, the estimator, thresholds, verdicts and presentation.
+
 ## Deviations after the tag
-None yet.
+None besides Amendment v1.1.

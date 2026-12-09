@@ -22,7 +22,8 @@ def log(msg):
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--pools", default=str(config.DERIVED / "cohort.parquet"))
+ap.add_argument("--pools", default="auto",
+                help="'auto' = Amendment v1.1 rule (on-chain list if complete, else v1 union), or a pool-list file")
 ap.add_argument("--limit", type=int, default=None, help="only first N pools (testing)")
 args = ap.parse_args()
 
@@ -30,13 +31,43 @@ tags = subprocess.run(["git", "tag", "--list", "prereg-v1"], capture_output=True
 if "prereg-v1" not in tags:
     sys.exit("refusing to run: tag prereg-v1 not found (prereg §8: tag before the count script runs)")
 
-pools = pd.read_parquet(args.pools) if args.pools.endswith(".parquet") else pd.read_csv(args.pools)
+def onchain_complete(start="2026-08-01", end="2026-11-01"):
+    d = config.RAW / "onchain_migrations"
+    days = pd.date_range(start, end, freq="D", inclusive="left")
+    missing = [f"{x:%Y-%m-%d}" for x in days
+               if not ((d / f"{x:%Y-%m-%d}.parquet").exists() and (d / f"{x:%Y-%m-%d}.json").exists())]
+    return not missing, missing, days, d
+
+
+cohort_source = args.pools
+if args.pools == "auto":
+    ok, missing, days, d = onchain_complete()
+    union = pd.read_parquet(config.DERIVED / "cohort.parquet") if (config.DERIVED / "cohort.parquet").exists() else None
+    if ok:
+        pools = pd.concat([pd.read_parquet(d / f"{x:%Y-%m-%d}.parquet") for x in days], ignore_index=True)
+        pools = pools.sort_values("pool_created_at").drop_duplicates("pool_address").drop_duplicates("base_mint")
+        pools["in_onchain_list"] = True
+        if union is not None:
+            fa = union.groupby("base_mint")[["found_by_trades", "found_by_megafilter"]].any()
+            pools = pools.merge(fa, left_on="base_mint", right_index=True, how="left")
+        cohort_source = "onchain_migrations (Amendment v1.1 primary)"
+    else:
+        if union is None:
+            sys.exit("no cohort available: on-chain list incomplete and union cohort missing")
+        pools = union.copy()
+        cohort_source = f"v1 union FALLBACK (on-chain list incomplete at start: {len(missing)} day(s) missing)"
+else:
+    pools = pd.read_parquet(args.pools) if args.pools.endswith(".parquet") else pd.read_csv(args.pools)
+log(f"cohort_source = {cohort_source}")
 for c in ("found_by_trades", "found_by_megafilter"):
     if c not in pools.columns:
         pools[c] = False
+    pools[c] = pools[c].fillna(False).astype(bool)
+if "in_onchain_list" not in pools.columns:
+    pools["in_onchain_list"] = False
 base = sources.normalise(pools)
-pools = base.merge(pools[["pool_address", "found_by_trades", "found_by_megafilter"]].drop_duplicates("pool_address"),
-                   on="pool_address", how="left")
+pools = base.merge(pools[["pool_address", "found_by_trades", "found_by_megafilter", "in_onchain_list"]]
+                   .drop_duplicates("pool_address"), on="pool_address", how="left")
 if args.limit:
     pools = pools.head(args.limit)
 cg, rpc = CoinGecko(), SolanaRPC()
@@ -89,6 +120,7 @@ config.DERIVED.mkdir(parents=True, exist_ok=True)
 peaks.to_parquet(pull.PEAKS)                       # blinded file: never opened by people before analysis
 
 counts = blinded.blinded_counts(peaks)
+counts["cohort_source"] = cohort_source
 counts["ledger_calls_total"] = cg.total_calls()
 counts["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 blinded.assert_blind(counts)

@@ -123,6 +123,7 @@ def peak_record(cg, row, supply_ui: float | None) -> dict:
            "creation_day": int(row.pool_created_at) // 86400,
            "found_by_trades": bool(getattr(row, "found_by_trades", False)),
            "found_by_megafilter": bool(getattr(row, "found_by_megafilter", False)),
+           "in_onchain_list": bool(getattr(row, "in_onchain_list", False)),
            "n_daily": len(daily), "snapshot_ts": int(daily.fetched_at.iloc[0]) if len(daily) else int(time.time())}
     rec["screen_peak_usd"] = screened_peak_usd(daily)
     rec["fine_pulled"] = rec["screen_peak_usd"] >= FINE_SCREEN_USD

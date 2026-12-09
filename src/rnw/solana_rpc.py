@@ -1,6 +1,7 @@
 """Small Solana JSON-RPC client (public endpoint friendly: single requests, throttled, 429 backoff)."""
 from __future__ import annotations
 
+import threading
 import time
 
 import requests
@@ -15,27 +16,46 @@ WSOL = "So11111111111111111111111111111111111111112"
 
 
 class SolanaRPC:
-    def __init__(self, url: str = config.SOLANA_RPC, rps: float = config.RPC_RPS):
-        self.url, self.min_gap, self._last = url, 1.0 / rps, 0.0
+    """Thread-safe, throttled JSON-RPC client. The endpoint URL (which may embed an API key) is never
+    included in logs, reprs or exception messages."""
+
+    def __init__(self, url: str | None = None, rps: float | None = None):
+        if url is None:
+            url, rps_default, self.keyed = config.solana_rpc()
+            rps = rps or rps_default
+        else:
+            self.keyed = False
+        self._url, self.min_gap, self._last = url, 1.0 / (rps or config.PUBLIC_RPC_RPS), 0.0
         self.s = requests.Session()
         self.calls = 0
+        self.n_429 = 0
+        self._lock = threading.Lock()
 
-    def call(self, method, params, retries=8):
-        for attempt in range(retries + 1):
+    def __repr__(self):
+        return f"SolanaRPC(keyed={self.keyed}, calls={self.calls})"
+
+    def _throttle(self):
+        with self._lock:
             gap = self.min_gap - (time.monotonic() - self._last)
             if gap > 0:
                 time.sleep(gap)
             self._last = time.monotonic()
             self.calls += 1
+
+    def call(self, method, params, retries=8):
+        for attempt in range(retries + 1):
+            self._throttle()
             try:
-                r = self.s.post(self.url, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=60)
-                j = r.json()
-            except (requests.RequestException, ValueError):
-                j = {"error": {"code": "transport"}}
+                r = self.s.post(self._url, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=60)
+                j = r.json() if r.status_code != 429 else {"error": {"code": 429}}
+            except (requests.RequestException, ValueError) as e:
+                j = {"error": {"code": f"transport:{type(e).__name__}"}}   # no URL in the message
             if "error" not in j:
                 return j["result"]
+            if j["error"].get("code") in (429, -32429) or "Too many" in str(j["error"].get("message", "")):
+                self.n_429 += 1
             if attempt == retries:
-                raise RuntimeError(f"RPC {method} failed: {j['error']}")
+                raise RuntimeError(f"RPC {method} failed: code={j['error'].get('code')} msg={str(j['error'].get('message',''))[:120]}")
             time.sleep(min(30, 1.5 ** attempt))
 
     def token_supply(self, mint) -> tuple[int, int, float]:

@@ -196,3 +196,9 @@ def test_pass_through_counterfactual_matches_observed_without_wall():
     xw = add_wall(x, rng, 0.4)
     rw = est.pass_through_cf(est.fit_threshold(xw, T), xw)
     assert rw["observed"] < rw["counterfactual"] - 0.03
+
+
+def test_clean_subsample_reverse_needs_strict_bounds():
+    assert est.clean_subsample_verdict("Reverse", "Reverse") == "Reverse"
+    assert est.clean_subsample_verdict("Reverse", "Not enough tokens to tell") == "not separable"
+    assert est.clean_subsample_verdict("Weak wall", "Reverse") == "Weak wall"
