@@ -25,7 +25,7 @@ def log(msg):
 ap = argparse.ArgumentParser()
 ap.add_argument("--start", default="2026-08-01")
 ap.add_argument("--end", default="2026-11-01", help="exclusive")
-ap.add_argument("--workers", type=int, default=3)
+ap.add_argument("--workers", type=int, default=2)
 args = ap.parse_args()
 days = pd.date_range(args.start, args.end, freq="D", inclusive="left", tz="UTC")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -62,7 +62,7 @@ def do_day(d):
     df.to_parquet(f)
     st.update(day=f"{d:%Y-%m-%d}", migrations=len(df), rpc_calls_approx=rpc.calls - c0, keyed=state["keyed"])
     fj.write_text(json.dumps(st))
-    log(f"{d:%Y-%m-%d} migrations={len(df)} sigs={st['sigs_scanned']} tx={st['tx_fetched']} rpc_calls~{st['rpc_calls_approx']} 429s_total={rpc.n_429}")
+    log(f"{d:%Y-%m-%d} migrations={len(df)} sigs={st['sigs_scanned']} tx={st['tx_fetched']} rpc_calls~{st['rpc_calls_approx']} 429s_total={rpc.n_429} gap={rpc.min_gap:.2f}s")
     return st
 
 

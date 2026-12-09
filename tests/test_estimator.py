@@ -202,3 +202,9 @@ def test_clean_subsample_reverse_needs_strict_bounds():
     assert est.clean_subsample_verdict("Reverse", "Reverse") == "Reverse"
     assert est.clean_subsample_verdict("Reverse", "Not enough tokens to tell") == "not separable"
     assert est.clean_subsample_verdict("Weak wall", "Reverse") == "Weak wall"
+
+
+def test_pass_through_prereg_levels():
+    x = np.log([0.90e6, 0.91e6, 0.99e6, 1.0e6, 1.2e6])
+    r = est.pass_through_prereg(x, 1e6)        # reach level = 1e6 * e^-0.10 = 904,837
+    assert (r["k"], r["n"]) == (2, 4)

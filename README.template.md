@@ -1,0 +1,80 @@
+# The $1M Wall
+
+**Do Solana tokens really peak just below $1M?** Traders put take-profits "just under the round number". We tested whether that wall exists, using every pump.fun token that graduated to PumpSwap in Aug–Oct 2026, with every rule fixed in a pre-registration before looking at any peak.
+
+> **{{RESULT_HEADLINE_SENTENCE}}**
+> Verdict (pre-registered wording): **{{RESULT_VERDICT}}**. Normalised wall ratio at $1M: **{{RESULT_W}}** (95% CI {{RESULT_CI}}), from {{RESULT_N_TOKENS}} tokens (about {{RESULT_N_PER_SIDE}} per side of $1M).
+
+**Live app:** {{RESULT_LIVE_URL}}
+
+![Headline chart](docs/screenshots/01_headline.png)
+
+## What we found
+- **$1M:** W = {{RESULT_W}} (95% CI {{RESULT_CI}}). Among $1M and the placebo levels with at least 100 tokens per side, $1M ranks #{{RESULT_ZRANK}} of {{RESULT_N_PLACEBOS}} (ranked on z = ln W / SE).
+- **Other round levels** ($500k, $5M, $10M, Holm-adjusted): {{RESULT_FAMILY}}
+- **USD or SOL?** {{RESULT_SOL_ATTRIBUTION}}
+- **Pass-through:** of tokens that reached about $905k, {{RESULT_PASS_THROUGH}} went on to reach $1M. This is a base rate, not a forecast.
+- **Coverage:** {{RESULT_COVERAGE}}
+
+Why the headline is the *normalised* ratio: peak market caps fall steeply with size, so even with no wall more tokens peak just below any level than just above it. A raw ratio of about 1.1–1.3 is expected by chance. W divides the observed below/above ratio by the ratio a smooth curve predicts, so W = 1 means no wall.
+
+## How it works
+1. **Cohort (Solana on-chain).** Every pump.fun `migrate` instruction from 1 Aug to 31 Oct 2026, found through the migration account `39azUY…jUJjg`, gives each graduate's PumpSwap pool and mint. Cohort source used: {{RESULT_COHORT_SOURCE}}.
+2. **Peaks (CoinGecko).** Daily OHLCV screens every pool. For tokens that ever traded above $250k, branch-and-bound over hourly and minute candles finds the highest 1-minute close with at least $500 traded.
+3. **Market cap (Solana RPC).** Price × total supply from `getTokenSupply`, not an assumed 1B; tokens deviating by more than 0.1% are flagged.
+4. **Estimator.** Poisson fit of a cubic to peak counts in 5% log bins, leaving out windows around round levels, plus a token bootstrap clustered by launch day (2,000 draws). Checks: placebos, $500k/$5M/$10M, and a SOL-denominated version, because $1M ≈ 10,000 SOL when SOL ≈ $100.
+5. **Snapshot:** {{RESULT_SNAPSHOT}}.
+
+## How CoinGecko API is used
+| Endpoint | Used for |
+|---|---|
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/day\|hour\|minute` | Peak market cap per token (screen, then branch-and-bound to the minute) |
+| `GET /onchain/networks/solana/pools/multi/{addresses}` | Pool metadata (DEX, creation time, base/quote token) |
+| `GET /onchain/networks/solana/tokens/{wSOL}/trades/range` | Trade-minute sampling (coverage check) |
+| `GET /onchain/pools/megafilter?networks=solana&dexes=pumpswap` | Second coverage list; live "near a wall" list (FDV filters) |
+| `GET /coins/solana/market_chart/range?interval=hourly` | SOL/USD at each peak hour (SOL-denominated analysis) |
+| `GET /onchain/networks/solana/tokens/{mint}` | "Check a token" page |
+| `GET /key` | Budget checks |
+
+All raw responses are cached locally and never committed; only derived aggregates (`results/aggregates.json`) are in the repo. CoinGecko calls used: {{RESULT_CALLS}}.
+
+## How Solana is used
+- **On-chain graduate list:** `getSignaturesForAddress` on the pump.fun migration account, plus `getTransaction` for each signature, decoding the pump program's `migrate` instruction (pool = account #9, mint = account #2). This is the complete cohort. CoinGecko's screener returned 0 of 79 graduates in our probe.
+- **Supply:** `getTokenSupply` for every token above the $250k screen (market cap = price × on-chain supply).
+- **Protocol constants read on-chain:**
+  - pump.fun `Global` account: bonding-curve reserves, so graduation = 410.88 SOL market cap;
+  - PumpSwap `FeeConfig`: 25 market-cap fee tiers (`data_public/pumpswap_fee_tiers_2026-12-09.csv`).
+
+## Pre-registration
+- [`prereg-v1`](../../tree/prereg-v1) (`{{RESULT_PREREG_V1}}`) was tagged before any peak was pulled.
+- [`prereg-v1.1`](../../tree/prereg-v1.1) (`{{RESULT_PREREG_V11}}`) amends the cohort source to the on-chain list and adds the clean-subsample rule. It was tagged before the screen started.
+- The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
+
+## Limitations
+- Market cap = price × **total** supply at the snapshot, not at the peak. On-chain circulating supply isn't observable.
+- One pool per token (the PumpSwap migration pool). A high printed in another pool is missed.
+- pump.fun graduates only; other launchpads may differ.
+- The fee-tier test at 14,740 SOL turned out not to be estimable under the pre-registered bin rules: too few bins remain after excluding the 10k/20k/25k SOL windows. It is reported as such.
+- These are descriptive base rates. **Not financial advice.**
+
+## Run it yourself
+```bash
+uv sync                                    # Python 3.12
+cp .env.example .env                       # add COINGECKO_API_KEY (Analyst plan); optional SOLANA_RPC_URL
+uv run pytest -q                           # network-free tests
+uv run python scripts/onchain_cohort.py    # on-chain graduate list (Solana RPC, resumable)
+uv run python scripts/discover.py          # coverage lists (CoinGecko)
+uv run python scripts/blinded_count.py     # screen + peaks (counts only)
+uv run python scripts/build_results.py     # estimator -> results/aggregates.json
+uv run streamlit run app/streamlit_app.py  # app (reads aggregates; live pages need the key in .streamlit/secrets.toml)
+```
+
+![Placebo check](docs/screenshots/02_placebos.png)
+![USD vs SOL](docs/screenshots/03_usd_vs_sol.png)
+![Near a wall](docs/screenshots/04_near_wall.png)
+
+## Credits and disclosure
+- Data by [CoinGecko API](https://www.coingecko.com/en/api). On-chain data via Solana RPC.
+- Built from 1 Dec 2026 for the CoinGecko × Superteam "Long Tail" hackathon (Analytics, Data & Media track).
+- **AI assistance:** built with Claude Code (Anthropic), using the CoinGecko docs MCP server for endpoint checks. Statistical design reviewed in rounds (FABLE R2/R3). All results come from the code in this repo.
+- The author also submitted a separate, unrelated entry to the Trading track.

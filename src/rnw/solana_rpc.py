@@ -26,6 +26,7 @@ class SolanaRPC:
         else:
             self.keyed = False
         self._url, self.min_gap, self._last = url, 1.0 / (rps or config.PUBLIC_RPC_RPS), 0.0
+        self.base_gap, self._ok_streak = self.min_gap, 0
         self.s = requests.Session()
         self.calls = 0
         self.n_429 = 0
@@ -42,7 +43,20 @@ class SolanaRPC:
             self._last = time.monotonic()
             self.calls += 1
 
-    def call(self, method, params, retries=8):
+    def _on_429(self):
+        with self._lock:
+            self.n_429 += 1
+            self._ok_streak = 0
+            self.min_gap = min(2.0, self.min_gap * 1.5)          # adaptive: slow down on 429
+
+    def _on_ok(self):
+        with self._lock:
+            self._ok_streak += 1
+            if self._ok_streak >= 50 and self.min_gap > self.base_gap:
+                self.min_gap = max(self.base_gap, self.min_gap * 0.9)   # recover slowly
+                self._ok_streak = 0
+
+    def call(self, method, params, retries=20):
         for attempt in range(retries + 1):
             self._throttle()
             try:
@@ -51,12 +65,14 @@ class SolanaRPC:
             except (requests.RequestException, ValueError) as e:
                 j = {"error": {"code": f"transport:{type(e).__name__}"}}   # no URL in the message
             if "error" not in j:
+                self._on_ok()
                 return j["result"]
-            if j["error"].get("code") in (429, -32429) or "Too many" in str(j["error"].get("message", "")):
-                self.n_429 += 1
+            is429 = j["error"].get("code") in (429, -32429) or "Too many" in str(j["error"].get("message", ""))
+            if is429:
+                self._on_429()
             if attempt == retries:
                 raise RuntimeError(f"RPC {method} failed: code={j['error'].get('code')} msg={str(j['error'].get('message',''))[:120]}")
-            time.sleep(min(30, 1.5 ** attempt))
+            time.sleep(min(60, 2 * 1.4 ** attempt) if is429 else min(30, 1.5 ** attempt))
 
     def token_supply(self, mint) -> tuple[int, int, float]:
         v = self.call("getTokenSupply", [mint])["value"]

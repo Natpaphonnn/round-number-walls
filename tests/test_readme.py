@@ -1,0 +1,44 @@
+from pathlib import Path
+
+import pytest
+
+from rnw import aggregates, readme
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_readme_has_no_placeholders_left():
+    """Fails while README.md still contains any {{RESULT_x}} placeholder. Skipped only before README.md exists."""
+    f = ROOT / "README.md"
+    if not f.exists():
+        pytest.skip("README.md not rendered yet (scripts/render_readme.py after real results)")
+    assert readme.remaining(f.read_text()) == []
+
+
+def test_synthetic_render_fills_everything_but_live_url_and_run_facts():
+    R, _ = aggregates.load(prefer_real=False)
+    text = readme.render((ROOT / "README.template.md").read_text(), readme.values(R, "https://example.streamlit.app"))
+    left = set(readme.remaining(text))
+    # these come from the real run (blinded_counts.json / ledger) and are absent from synthetic aggregates
+    assert left <= {"{{RESULT_COVERAGE}}", "{{RESULT_CALLS}}", "{{RESULT_SNAPSHOT}}", "{{RESULT_COHORT_SOURCE}}"}, left
+
+
+def test_missing_value_keeps_placeholder():
+    assert readme.render("a {{RESULT_W}} b {{RESULT_X}}", {"W": "1.20"}) == "a 1.20 b {{RESULT_X}}"
+    assert readme.remaining("x {{RESULT_LIVE_URL}}") == ["{{RESULT_LIVE_URL}}"]
+
+
+def test_template_has_required_sections():
+    t = (ROOT / "README.template.md").read_text()
+    for s in ("How CoinGecko API is used", "How Solana is used", "prereg-v1.1", "Limitations",
+              "Built from 1 Dec 2026", "AI assistance", "separate, unrelated entry to the Trading track",
+              "Data by [CoinGecko API]"):
+        assert s in t, s
+
+
+def test_demo_and_thread_drafts_exist_with_slots():
+    demo = (ROOT / "notes" / "DEMO_SCRIPT.md").read_text()
+    thread = (ROOT / "notes" / "X_THREAD.md").read_text()
+    assert "base rate, not a forecast, not advice" in demo.lower().replace("a base", "base")
+    assert thread.count("**") >= 10 and all(f"**{i}/5**" in thread for i in range(1, 6))
+    assert "{{RESULT_" in demo and "{{RESULT_" in thread and "Data by CoinGecko API" in thread

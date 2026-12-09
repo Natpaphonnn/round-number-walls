@@ -309,6 +309,15 @@ def pass_through_cf(fit: "Fit", x: np.ndarray, side: float = HEADLINE_SIDE):
     return {"observed": obs_rate, "counterfactual": float(cf_rate)}
 
 
+def pass_through_prereg(x: np.ndarray, T: float, side: float = HEADLINE_SIDE):
+    """Prereg §5.7: among tokens whose peak reached >= T*e^-side (~0.905T), share that reached >= T. Wilson CI."""
+    x = np.asarray(x)
+    reach = x >= np.log(T) - side
+    n = int(reach.sum()); k = int((x[reach] >= np.log(T)).sum())
+    rate, lo, hi = wilson(k, n)
+    return {"k": k, "n": n, "rate": rate, "lo": lo, "hi": hi}
+
+
 def pass_through(x: np.ndarray, T: float):
     """Among tokens whose peak reached >= 0.9T, share that reached >= T, with Wilson CI."""
     x = np.asarray(x)
