@@ -342,5 +342,30 @@ The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample 
 
 **Fallback unchanged.** If the v1.2 list is not complete at 10 Dec 00:01 UTC, the v1 union is used as tagged.
 
+### A4. Screen budget for the larger cohort: raised screen cap plus a hash subsample (amends §1.5; decided by Nat, 9 Dec)
+**Why.** With `migrate_v2`, the on-chain list will hold roughly 120k–165k graduates, against the §1.5 screen cap of 80,000. Screening in creation order would silently drop the later months and narrow the SOL range that §7 relies on.
+
+**Budget (total unchanged: ≤ 150,000 CoinGecko calls, hard; ≤ 180 RPM):**
+
+| Step | Calls |
+|---|---|
+| Discovery (megafilter, trade minutes, `pools/multi`; already spent) | ≈ 6,000 |
+| **Daily OHLCV screen** | **cap 105,000** (was 80,000) |
+| Hourly and minute fine pulls (screened ≥ $250k) | ≤ 30,000 (unchanged) |
+| SOL price, key checks | < 100 |
+| Margin | ≈ 9,000 |
+
+**Subsample rule (outcome-blind, deterministic):**
+- Let N be the number of graduates in the complete v1.2 on-chain list, with one pool per mint.
+- Keep a mint iff u(mint) < p, where u(mint) = the first 64 bits of sha256("rnw-prereg-v1.2:" + mint) / 2^64 and **p = min(1, 100,000 / N)**.
+- Kept pools are screened in increasing u. If the screen cap or the total budget binds early, the screened set is still a uniform random sample, and the realised sampling fraction is reported.
+- Code: `src/rnw/sampling.py` (tests in `tests/test_sampling.py`), applied in `scripts/blinded_count.py`. The blinded output records N, p and the number sampled.
+
+**Scope:**
+- The subsample applies only to the on-chain cohort. The v1 union fallback keeps v1's rules, including the 80,000 cap.
+- The coverage check (A2) is computed on the screened subsample.
+- Estimates and CIs need no reweighting, because selection is independent of every token attribute. The cluster bootstrap still resamples creation days within the subsample.
+- The §1.4 extension rule is effectively moot at this cohort size. It is kept as written.
+
 ## Deviations after the tag
 Amendments v1.1 and v1.2 above.

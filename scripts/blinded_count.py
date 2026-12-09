@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from rnw import blinded, config, pull, sources
+from rnw import sampling
 from rnw.cg import BudgetExceeded, CoinGecko
 from rnw.estimator import FINE_SCREEN_USD
 from rnw.solana_rpc import SolanaRPC
@@ -43,6 +44,7 @@ def onchain_complete(start="2026-08-01", end="2026-11-01"):
 
 
 cohort_source = args.pools
+sampling_info = None
 if args.pools == "auto":
     ok, missing, days, d = onchain_complete()
     union = pd.read_parquet(config.DERIVED / "cohort.parquet") if (config.DERIVED / "cohort.parquet").exists() else None
@@ -53,7 +55,9 @@ if args.pools == "auto":
         if union is not None:
             fa = union.groupby("base_mint")[["found_by_trades", "found_by_megafilter"]].any()
             pools = pools.merge(fa, left_on="base_mint", right_index=True, how="left")
-        cohort_source = "onchain_migrations (Amendment v1.1 primary)"
+        pools, sampling_info = sampling.subsample(pools)       # prereg v1.2 A4
+        cohort_source = (f"onchain_migrations (v1.1 primary, v1.2 parser), hash subsample p={sampling_info['p']:.4f}: "
+                         f"{sampling_info['n_sampled']:,} of {sampling_info['n_graduates']:,} graduates")
     else:
         if union is None:
             sys.exit("no cohort available: on-chain list incomplete and union cohort missing")
@@ -69,15 +73,20 @@ for c in ("found_by_trades", "found_by_megafilter"):
 if "in_onchain_list" not in pools.columns:
     pools["in_onchain_list"] = False
 base = sources.normalise(pools)
-pools = base.merge(pools[["pool_address", "found_by_trades", "found_by_megafilter", "in_onchain_list"]]
-                   .drop_duplicates("pool_address"), on="pool_address", how="left")
+keep = ["pool_address", "found_by_trades", "found_by_megafilter", "in_onchain_list"] + (["sample_u"] if "sample_u" in pools else [])
+pools = base.merge(pools[keep].drop_duplicates("pool_address"), on="pool_address", how="left")
+if "sample_u" in pools:                       # v1.2 A4: screen in increasing u (uniform even if a cap binds)
+    pools = pools.sort_values("sample_u").reset_index(drop=True)
 if args.limit:
     pools = pools.head(args.limit)
 cg, rpc = CoinGecko(), SolanaRPC()
 log(f"pools={len(pools)} ledger_calls={cg.total_calls()}")
 
-# pass 1: daily screen for every pool
+# pass 1: daily screen for every pool (on-chain cohort: in increasing sample_u; hard cap on screen calls, v1.2 A4)
+screen_start = cg.total_calls()
 for i, r in enumerate(pools.itertuples(index=False)):
+    if sampling_info is not None and cg.total_calls() - screen_start >= sampling.SCREEN_CAP:
+        log(f"STOP screen cap {sampling.SCREEN_CAP:,} at pool {i}"); pools = pools.iloc[:i]; break
     try:
         pull.daily_ohlcv(cg, r.pool_address, r.base_mint, int(r.pool_created_at))
     except BudgetExceeded as e:
@@ -124,6 +133,7 @@ peaks.to_parquet(pull.PEAKS)                       # blinded file: never opened 
 
 counts = blinded.blinded_counts(peaks)
 counts["cohort_source"] = cohort_source
+counts["sampling"] = sampling_info
 counts["ledger_calls_total"] = cg.total_calls()
 counts["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 blinded.assert_blind(counts)
