@@ -21,8 +21,14 @@ Independent list = on-chain pump.fun `migrate` instructions (migration account 3
 - **Megafilter coverage of graduated pump.fun tokens in this sample: 0/79.**
 - CoinGecko calls used by the probe itself: ≈41. The ledger delta of 714 included the discovery job running at the same time.
 
+## Amendment v1.1 (tagged `prereg-v1.1` 04:26 UTC 9 Dec, pushed)
+- Primary cohort = complete on-chain pump.fun→PumpSwap migration list for Aug–Oct 2026. The union of trade sampling and megafilter becomes the coverage check, and the fallback if the list is incomplete at 10 Dec 00:01 UTC.
+- A "Reverse" on the clean subsample is reported only if it also holds under the strict bounds; otherwise "not separable".
+- `SOLANA_RPC_URL` was **not** in `.env` at 04:24 UTC. The enumeration started on public RPC (≤ 4 req/s) and switches to the key automatically once it appears.
+
 ## Running
 - Discovery started 04:12 UTC. The megafilter list (B) is done: 6,074 pools, 448 calls. Trade sampling (A) is in progress.
+- On-chain enumeration started 04:25 UTC: `scripts/onchain_cohort.py`, about 130k RPC calls, about 9–10 h on public RPC, resumable per day. Log: `data/meta/onchain_cohort.log`.
 - The blinded count is queued to start automatically after discovery ends and after 10 Dec 00:01 UTC (40-day snapshot rule). Logs: `data/meta/discover.log`, `data/meta/blinded_count.log`.
 
 ## Observations
