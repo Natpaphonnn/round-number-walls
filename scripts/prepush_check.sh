@@ -21,6 +21,11 @@ if git grep -nIE 'CG-[A-Za-z0-9]{16,}' -- . ':!scripts/prepush_check.sh' >/dev/n
   echo "BLOCK: CoinGecko-key-like string found:"; git grep -lIE 'CG-[A-Za-z0-9]{16,}' -- . ':!scripts/prepush_check.sh'; fail=1; fi
 if git grep -nIE 'COINGECKO_API_KEY *= *["'\'']?[A-Za-z0-9-]{8,}' -- . ':!scripts/prepush_check.sh' >/dev/null 2>&1; then
   echo "BLOCK: non-empty COINGECKO_API_KEY assignment in:"; git grep -lIE 'COINGECKO_API_KEY *= *["'\'']?[A-Za-z0-9-]{8,}' -- . ':!scripts/prepush_check.sh'; fail=1; fi
+# RPC endpoints with keys (Helius etc.) and any non-empty SOLANA_RPC_URL assignment (filenames only, never the match)
+for pat in 'api[-_]?key=[A-Za-z0-9-]{8,}' 'SOLANA_RPC_URL *= *["'\'']?[a-z]+://' '(helius-rpc|helius)\.[a-z]+/[^ ]*[?&][a-z-]*key='; do
+  if git grep -qIE "$pat" -- . ':!scripts/prepush_check.sh' 2>/dev/null; then
+    echo "BLOCK: RPC-key-like string in:"; git grep -lIE "$pat" -- . ':!scripts/prepush_check.sh'; fail=1; fi
+done
 if git grep -nIE '(api[_-]?key|secret|token)["'\'' ]*[:=] *["'\''][A-Za-z0-9_\-]{24,}["'\'']' -- . ':!scripts/prepush_check.sh' >/dev/null 2>&1; then
   echo "BLOCK: generic secret-like assignment in:"; git grep -lIE '(api[_-]?key|secret|token)["'\'' ]*[:=] *["'\''][A-Za-z0-9_\-]{24,}["'\'']' -- . ':!scripts/prepush_check.sh'; fail=1; fi
 [ $fail -eq 0 ] && echo "prepush_check: OK ($(echo "$files" | wc -l | tr -d ' ') tracked files)"

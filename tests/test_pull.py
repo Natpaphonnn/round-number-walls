@@ -74,3 +74,15 @@ def test_snapshot_guard(tmp_dirs, monkeypatch):
     monkeypatch.setattr(pull, "SNAPSHOT_NOT_BEFORE", 4_000_000_000)
     with pytest.raises(pull.SnapshotTooEarly):
         pull.daily_ohlcv(FakeCG(), "P2", "M", T0)
+
+
+def test_env_parser_variants(tmp_path, monkeypatch):
+    from rnw import config
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    for line in ['X=https://a/b?k=1', 'export X = "https://a/b?k=1"', "X='https://a/b?k=1'\r", '﻿X=https://a/b?k=1 # c']:
+        (tmp_path / ".env").write_text(line + "\n", encoding="utf-8")
+        assert config._env_file_value("X") == "https://a/b?k=1", line
+    (tmp_path / ".env").write_text("X=\n")
+    assert config._env_file_value("X") is None
+    (tmp_path / ".env").write_text("X=\nY=1\nX=https://late\n")
+    assert config._env_file_value("X") == "https://late"

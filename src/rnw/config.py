@@ -18,12 +18,20 @@ KEYED_RPC_RPS = float(os.environ.get("SOLANA_RPC_RPS", "8"))  # free-plan provid
 
 
 def _env_file_value(name: str) -> str | None:
+    """Tolerates `export NAME=`, spaces around '=', quotes, CRLF and a BOM. Never prints the value."""
     env = ROOT / ".env"
     if env.exists():
-        for line in env.read_text().splitlines():
-            if line.startswith(name + "="):
-                v = line.split("=", 1)[1].strip().strip('"').strip("'")
-                return v or None
+        found = None
+        for line in env.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if line.startswith("export "):
+                line = line[len("export "):].lstrip()
+            k, sep, v = line.partition("=")
+            if sep and k.strip() == name:
+                v = v.split(" #", 1)[0].strip().strip('"').strip("'").strip()
+                if v:
+                    found = v          # last non-empty assignment wins; empty placeholders are skipped
+        return found
     return None
 
 

@@ -27,6 +27,7 @@ class SolanaRPC:
             self.keyed = False
         self._url, self.min_gap, self._last = url, 1.0 / (rps or config.PUBLIC_RPC_RPS), 0.0
         self.base_gap, self._ok_streak = self.min_gap, 0
+        self.by_method: dict[str, int] = {}
         self.s = requests.Session()
         self.calls = 0
         self.n_429 = 0
@@ -59,6 +60,8 @@ class SolanaRPC:
     def call(self, method, params, retries=20):
         for attempt in range(retries + 1):
             self._throttle()
+            with self._lock:
+                self.by_method[method] = self.by_method.get(method, 0) + 1   # every HTTP request (incl. retries)
             try:
                 r = self.s.post(self._url, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=60)
                 j = r.json() if r.status_code != 429 else {"error": {"code": 429}}
@@ -70,7 +73,8 @@ class SolanaRPC:
             is429 = j["error"].get("code") in (429, -32429) or "Too many" in str(j["error"].get("message", ""))
             if is429:
                 self._on_429()
-            if attempt == retries:
+            permanent = isinstance(j["error"].get("code"), int) and not is429 and attempt >= 2
+            if attempt == retries or permanent:     # e.g. method/archival not available on this plan
                 raise RuntimeError(f"RPC {method} failed: code={j['error'].get('code')} msg={str(j['error'].get('message',''))[:120]}")
             time.sleep(min(60, 2 * 1.4 ** attempt) if is429 else min(30, 1.5 ** attempt))
 
