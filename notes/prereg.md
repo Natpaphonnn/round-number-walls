@@ -367,5 +367,24 @@ The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample 
 - Estimates and CIs need no reweighting, because selection is independent of every token attribute. The cluster bootstrap still resamples creation days within the subsample.
 - The §1.4 extension rule is effectively moot at this cohort size. It is kept as written.
 
+## Amendment v1.3 (9 Dec 2026, ~10:15 UTC; written before the screen and blinded count; still no peaks, histograms or ratios on real data)
+
+### A5. Start time of the screen / blinded count (amends A2's fallback and §8 timing)
+**Why.** A local network outage (about 07:25–08:40 UTC, 9 Dec) delayed the v1.2 on-chain enumeration. Under A2 the count would start at 00:01 UTC and fall back to the v1 union if any day file were missing then. A transient outage should not decide the cohort source.
+
+**Rule:**
+- The screen and blinded count start at the **later** of:
+  - (a) **10 Dec 2026 00:01 UTC**, and
+  - (b) the moment all 92 on-chain day files (1 Aug – 31 Oct 2026) exist with `parser == "v1.2"`.
+- The waiter waits no later than **10 Dec 2026 12:00 UTC**. Only if the on-chain list is still incomplete then does the count start on the **v1 union**, exactly as tagged in prereg-v1, and the output says so.
+- The 40-day settled rule (§1.3) sets only the earliest snapshot, so a later start is allowed. Each token's snapshot time is recorded as before.
+
+**Implementation:**
+- `src/rnw/schedule.py` (`decide`, `missing_days`), tested in `tests/test_schedule.py`.
+- The queued starter `scripts/wait_and_run_blinded.py` polls every 60 s and calls `blinded_count.py --cohort onchain|union`. `blinded_count.py` records the cohort source.
+
+### A6. Crash watcher for the enumeration (operational; no change to any rule)
+`scripts/onchain_watchdog.py` restarts `onchain_cohort.py` if it exits before all 92 day files exist. It waits until the RPC answers, resumes from saved day files, allows at most 5 restarts, and logs each restart in `notes/STATUS.md`.
+
 ## Deviations after the tag
-Amendments v1.1 and v1.2 above.
+Amendments v1.1, v1.2 and v1.3 above.

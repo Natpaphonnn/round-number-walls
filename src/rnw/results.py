@@ -15,7 +15,7 @@ from .aggregates import RESULTS_DIR, SYNTH_DIR  # noqa: E402
 CHART1_RANGE = (300_000.0, 3_000_000.0)
 
 
-def git_tag_hashes(tags=("prereg-v1", "prereg-v1.1", "prereg-v1.2")) -> dict:
+def git_tag_hashes(tags=("prereg-v1", "prereg-v1.1", "prereg-v1.2", "prereg-v1.3")) -> dict:
     out = {}
     for t in tags:
         r = subprocess.run(["git", "rev-list", "-n", "1", t], capture_output=True, text=True, cwd=config.ROOT)

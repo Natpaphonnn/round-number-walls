@@ -48,7 +48,10 @@ All raw responses are cached locally and never committed; only derived aggregate
 ## Pre-registration
 - [`prereg-v1`](../../tree/prereg-v1) (`{{RESULT_PREREG_V1}}`) was tagged before any peak was pulled.
 - [`prereg-v1.1`](../../tree/prereg-v1.1) (`{{RESULT_PREREG_V11}}`) amends the cohort source to the on-chain list and adds the clean-subsample rule.
-- [`prereg-v1.2`](../../tree/prereg-v1.2) (`{{RESULT_PREREG_V12}}`) fixes the on-chain enumeration (pump.fun's `migrate_v2` instruction, used by most graduations from late July 2026) and screens a deterministic hash subsample of about 100k graduates to stay within the CoinGecko call budget. Both amendments were tagged before the screen started.
+- [`prereg-v1.2`](../../tree/prereg-v1.2) (`{{RESULT_PREREG_V12}}`) fixes the on-chain enumeration (pump.fun's `migrate_v2` instruction, used by most graduations from late July 2026) and screens a deterministic hash subsample of about 100k graduates to stay within the CoinGecko call budget. 
+- [`prereg-v1.3`](../../tree/prereg-v1.3) (`{{RESULT_PREREG_V13}}`) lets the screen wait (until 10 Dec 12:00 UTC at the latest) for the complete on-chain list after a network outage.
+
+All three amendments were tagged before the screen started.
 - The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
 
 ## Limitations

@@ -40,7 +40,7 @@ def values(R: dict, live_url: str | None = None) -> dict:
         "COHORT_SOURCE": c.get("source"),
         "SNAPSHOT": c.get("snapshot_utc"),
         "CALLS": f"{c['cg_calls']:,}" if c.get("cg_calls") else None,
-        "PREREG_V1": tags.get("prereg-v1"), "PREREG_V11": tags.get("prereg-v1.1"), "PREREG_V12": tags.get("prereg-v1.2"),
+        "PREREG_V1": tags.get("prereg-v1"), "PREREG_V11": tags.get("prereg-v1.1"), "PREREG_V12": tags.get("prereg-v1.2"), "PREREG_V13": tags.get("prereg-v1.3"),
         "LIVE_URL": live_url,
     }
     return {k: x for k, x in v.items() if x not in (None, "")}

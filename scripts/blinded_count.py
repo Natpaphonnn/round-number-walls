@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from rnw import blinded, config, pull, sources
-from rnw import sampling
+from rnw import sampling, schedule
 from rnw.cg import BudgetExceeded, CoinGecko
 from rnw.estimator import FINE_SCREEN_USD
 from rnw.solana_rpc import SolanaRPC
@@ -26,6 +26,8 @@ def log(msg):
 ap = argparse.ArgumentParser()
 ap.add_argument("--pools", default="auto",
                 help="'auto' = Amendment v1.1 rule (on-chain list if complete, else v1 union), or a pool-list file")
+ap.add_argument("--cohort", choices=["auto", "onchain", "union"], default="auto",
+                help="set by scripts/wait_and_run_blinded.py from the prereg v1.3 start rule; 'auto' = on-chain if complete")
 ap.add_argument("--limit", type=int, default=None, help="only first N pools (testing)")
 args = ap.parse_args()
 
@@ -33,20 +35,20 @@ tags = subprocess.run(["git", "tag", "--list", "prereg-v1"], capture_output=True
 if "prereg-v1" not in tags:
     sys.exit("refusing to run: tag prereg-v1 not found (prereg §8: tag before the count script runs)")
 
-def onchain_complete(start="2026-08-01", end="2026-11-01"):
+def onchain_complete():
     d = config.RAW / "onchain_migrations"
-    days = pd.date_range(start, end, freq="D", inclusive="left")
-    def ok(x):
-        fj = d / f"{x:%Y-%m-%d}.json"
-        return (d / f"{x:%Y-%m-%d}.parquet").exists() and fj.exists() and json.loads(fj.read_text()).get("parser") == "v1.2"
-    missing = [f"{x:%Y-%m-%d}" for x in days if not ok(x)]
-    return not missing, missing, days, d
+    missing = schedule.missing_days(d)
+    return not missing, missing, schedule.DAYS, d
 
 
 cohort_source = args.pools
 sampling_info = None
 if args.pools == "auto":
     ok, missing, days, d = onchain_complete()
+    if args.cohort == "onchain" and not ok:
+        sys.exit(f"--cohort onchain but {len(missing)} on-chain day file(s) missing")
+    if args.cohort == "union":
+        ok = False      # v1.3: the waiter reached 10 Dec 12:00 UTC with the on-chain list incomplete
     union = pd.read_parquet(config.DERIVED / "cohort.parquet") if (config.DERIVED / "cohort.parquet").exists() else None
     if ok:
         pools = pd.concat([pd.read_parquet(d / f"{x:%Y-%m-%d}.parquet") for x in days], ignore_index=True)
@@ -62,7 +64,8 @@ if args.pools == "auto":
         if union is None:
             sys.exit("no cohort available: on-chain list incomplete and union cohort missing")
         pools = union.copy()
-        cohort_source = f"v1 union FALLBACK (on-chain list incomplete at start: {len(missing)} day(s) missing)"
+        cohort_source = (f"v1 union FALLBACK (prereg v1.3: on-chain list incomplete at the 10 Dec 12:00 UTC deadline; "
+                         f"{len(missing)} day(s) missing)")
 else:
     pools = pd.read_parquet(args.pools) if args.pools.endswith(".parquet") else pd.read_csv(args.pools)
 log(f"cohort_source = {cohort_source}")
