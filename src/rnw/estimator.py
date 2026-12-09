@@ -17,7 +17,13 @@ ROUND_MULTS = (1.0, 2.0, 2.5, 3.0, 5.0)
 ROUND_LEVELS = tuple(m * 10.0**k for k in range(4, 8) for m in ROUND_MULTS)  # $10k .. $50M
 HEADLINE_SIDE = 0.10
 PRIMARY_T = 1_000_000.0
-FAMILY_T = (100_000.0, 500_000.0, 5_000_000.0, 10_000_000.0)
+FAMILY_T = (500_000.0, 5_000_000.0, 10_000_000.0)   # Holm family (R3: $100k dropped)
+SOL_SECONDARY_T = 10_000.0      # SOL-space key secondary (prereg §7)
+SOL_FEE_TEST_T = 14_740.0       # PumpSwap fee tier clear of round SOL levels (prereg §4.3)
+CLEAN_SOL_BOUNDS = (90.5, 110.5)  # R3 clean subsample: SOLUSD at peak hour < 90.5 or > 110.5 (headline)
+STRICT_SOL_BOUNDS = (81.87, 122.14)  # 100*e^-0.2, 100*e^0.2: SOL wall's +/-0.10 spread clear of $1M's window
+FINE_SCREEN_USD = 250_000.0
+GRAD_FLOOR_SOL = 620.0
 SEED = 20261209
 
 
@@ -50,7 +56,21 @@ class Fit:
     extra: dict = field(default_factory=dict)
 
 
+def _is_multiple(a: float, b: float) -> bool:
+    k = a / b
+    return abs(k - round(k)) < 1e-6
+
+
+def check_spec(spec: "Spec") -> None:
+    """R3 Q7 #6: window, side and excluded-window edges must be whole multiples of the bin width."""
+    for name, v in (("half", spec.half), ("side", spec.side)):
+        if not _is_multiple(v, spec.bw):
+            raise ValueError(f"{name}={v} is not a multiple of bin width {spec.bw}")
+
+
 def bin_edges(lnT: float, half: float, bw: float) -> np.ndarray:
+    if not _is_multiple(half, bw):
+        raise ValueError(f"fit half-width {half} is not a multiple of bin width {bw}")
     n = int(round(half / bw))
     return lnT + bw * np.arange(-n, n + 1)
 
@@ -83,14 +103,17 @@ def fit_counts(obs: np.ndarray, edges: np.ndarray, lnT: float, spec: Spec,
                own: np.ndarray | None = None, dummied: np.ndarray | None = None) -> Fit:
     if own is None or dummied is None:
         own, dummied = _design(edges, lnT, spec)
+    check_spec(spec)
     mid = 0.5 * (edges[:-1] + edges[1:])
     P = _poly(mid, lnT, spec.half, spec.order)
-    D = np.eye(len(mid))[:, dummied]
-    X = np.hstack([P, D])
-    if (~dummied).sum() <= spec.order + 1:
+    keep = ~dummied
+    if keep.sum() <= spec.order + 1:
         raise ValueError("too few non-dummied bins for polynomial order")
-    res = sm.GLM(obs, X, family=sm.families.Poisson()).fit(method="newton", maxiter=200)
-    beta = np.asarray(res.params)[: P.shape[1]]
+    # Fit on non-dummied bins only (equivalent to one dummy per dummied bin, but zero counts are harmless).
+    res = sm.GLM(obs[keep], P[keep], family=sm.families.Poisson()).fit(method="newton", maxiter=200)
+    beta = np.asarray(res.params)
+    if not np.all(np.isfinite(beta)):
+        raise FloatingPointError("non-finite Poisson coefficients")
     cf = np.exp(P @ beta)
     return _summarise(obs, cf, edges, lnT, spec, own, dummied)
 
@@ -120,38 +143,35 @@ def fit_threshold(x: np.ndarray, T: float, spec: Spec = Spec()) -> Fit:
 
 def fit_pooled(x_by_T: dict[float, np.ndarray], spec: Spec = Spec()) -> Fit:
     """Stacked estimator (prereg §6.2 fallback): rows = (threshold, bin); each threshold has its own
-    polynomial and its own other-level dummies; own-window dummies are shared on distance d = x - ln T.
-    W pooled from summed obs and summed cf in the headline windows."""
+    polynomial, fitted on its non-dummied bins (own window + other levels' windows left out).
+    W pooled from summed obs and summed cf in the headline windows on distance d = x - ln T.
+    NOTE: fit windows of neighbouring thresholds overlap (e.g. $500k and $1M share $549k-$911k), so a token can
+    enter two rows. Inference must come from a token-level bootstrap that recomputes this statistic."""
+    check_spec(spec)
     Ts = sorted(x_by_T)
     edges0 = bin_edges(0.0, spec.half, spec.bw)
     nb = len(edges0) - 1
     mid0 = 0.5 * (edges0[:-1] + edges0[1:])
     own0, _ = _design(edges0, 0.0, spec, with_other=False)
-    own_idx = np.flatnonzero(own0)
-    blocks_X, obs_all, other_cols = [], [], []
+    blocks_X, obs_all, keep_all = [], [], []
     for j, T in enumerate(Ts):
         lnT = float(np.log(T))
         edges = edges0 + lnT
         obs, _ = np.histogram(x_by_T[T], bins=edges)
         _, dum = _design(edges, lnT, spec)
-        other = dum & ~own0
+        keep_all.append(~dum)
         obs_all.append(obs.astype(float))
         P = _poly(mid0 + lnT, lnT, spec.half, spec.order)
         Pblock = np.zeros((nb, len(Ts) * P.shape[1]))
         Pblock[:, j * P.shape[1]:(j + 1) * P.shape[1]] = P
         blocks_X.append(Pblock)
-        other_cols.append(other)
     obs = np.concatenate(obs_all)
     Xp = np.vstack(blocks_X)
-    D_own = np.vstack([np.eye(nb)[:, own_idx] for _ in Ts])
-    D_other = []
-    for j, other in enumerate(other_cols):
-        for i in np.flatnonzero(other):
-            col = np.zeros(nb * len(Ts)); col[j * nb + i] = 1.0
-            D_other.append(col)
-    X = np.hstack([Xp, D_own] + ([np.column_stack(D_other)] if D_other else []))
-    res = sm.GLM(obs, X, family=sm.families.Poisson()).fit(method="newton", maxiter=200)
-    beta = np.asarray(res.params)[: Xp.shape[1]]
+    keep = np.concatenate(keep_all)
+    res = sm.GLM(obs[keep], Xp[keep], family=sm.families.Poisson()).fit(method="newton", maxiter=200)
+    beta = np.asarray(res.params)
+    if not np.all(np.isfinite(beta)):
+        raise FloatingPointError("non-finite Poisson coefficients")
     cf = np.exp(Xp @ beta)
     obs_d = obs.reshape(len(Ts), nb).sum(0)
     cf_d = cf.reshape(len(Ts), nb).sum(0)
@@ -175,7 +195,26 @@ def cluster_bootstrap(stat_fn, n_tokens: int, clusters: np.ndarray, B: int = 200
     return out
 
 
-def ci_and_p(est: float, draws: np.ndarray, level: float = 0.95):
+MAX_FAILED_SHARE = 0.01
+
+
+class BootstrapFailure(RuntimeError):
+    pass
+
+
+def draw_failures(draws: np.ndarray) -> dict:
+    bad_nan = int(np.isnan(draws).sum())
+    bad_inf = int((~np.isnan(draws) & (~np.isfinite(draws) | (draws <= 0))).sum())
+    return {"n": len(draws), "failed": bad_nan, "infinite_or_zero": bad_inf,
+            "share_bad": (bad_nan + bad_inf) / len(draws)}
+
+
+def ci_and_p(est: float, draws: np.ndarray, level: float = 0.95, max_failed: float = MAX_FAILED_SHARE):
+    """Percentile CI on W and two-sided p for log W = 0. Failed (NaN) and infinite/zero draws are counted;
+    raises BootstrapFailure if they exceed `max_failed` of all draws (R3 Q7 #2)."""
+    f = draw_failures(draws)
+    if f["share_bad"] > max_failed:
+        raise BootstrapFailure(f"{f['share_bad']:.1%} of bootstrap draws failed or were infinite: {f}")
     d = np.log(draws[np.isfinite(draws) & (draws > 0)])
     a = (1 - level) / 2
     lo, hi = np.exp(np.quantile(d, [a, 1 - a]))
@@ -189,6 +228,9 @@ def wall_ratio_ci(x: np.ndarray, clusters: np.ndarray, T: float, spec: Spec = Sp
     fit = fit_threshold(x, T, spec)
     draws = cluster_bootstrap(lambda idx: fit_threshold(x[idx], T, spec).W, len(x), clusters, B, seed)
     lo, hi, p = ci_and_p(fit.W, draws)
+    fit.extra["bootstrap"] = draw_failures(draws)
+    fit.extra["se_logW"] = float(np.nanstd(np.log(draws[np.isfinite(draws) & (draws > 0)]), ddof=1))
+    fit.extra["z"] = float(np.log(fit.W) / fit.extra["se_logW"]) if fit.W > 0 and np.isfinite(fit.W) else np.nan
     return fit, (lo, hi), p, draws
 
 
@@ -201,27 +243,35 @@ def holm(pvals: dict) -> dict:
     return out
 
 
-def verdict(W: float, ci: tuple[float, float], n_per_side_min: int, rank_from_top: int | None) -> str:
-    """Prereg §6.2; first matching row wins. rank_from_top: 1 = $1M above all placebos."""
+def verdict(W: float, ci: tuple[float, float], n_per_side_min: int, z_rank_from_top: int | None) -> str:
+    """Prereg §6.2 (R3 Q3 order); first matching row wins.
+    z_rank_from_top: rank of $1M's z = ln W / SE among itself + counted placebos (1 = above all)."""
     lo, hi = ci
-    if W >= 1.3 and lo > 1.1 and rank_from_top is not None and rank_from_top <= 2:
+    if W >= 1.3 and lo > 1.1 and z_rank_from_top is not None and z_rank_from_top <= 2:
         return "Wall"
-    if 1.1 <= W < 1.3 and lo > 1.0:
-        return "Weak wall"
     if lo >= 0.9 and hi <= 1.15 and n_per_side_min >= 300:
-        return "Myth"
+        return "No meaningful wall (Myth)"
+    if lo > 1.0:
+        return "Weak wall"
+    if hi < 1.0:
+        return "Reverse"
     return "Not enough tokens to tell"
 
 
-def placebo_grid(lo: float = 80_000.0, hi: float = 12_000_000.0, step: float = 0.1, skip: float = 0.2,
-                 round_levels=ROUND_LEVELS, extra_skip_levels=(), grad_floor_usd: float | None = None):
-    """Pseudo-thresholds every `step` log units in [lo, hi], skipping +/- `skip` around round levels,
-    extra levels (e.g. 9,820 SOL x median SOLUSD) and points with T*e^-skip below the graduation floor."""
+def placebo_grid(lo: float = 80_000.0, hi: float = 12_000_000.0, step: float = 0.05,
+                 skip_below: float = 0.25, skip_above: float = 0.20, round_levels=ROUND_LEVELS,
+                 data_floor_usd: float | None = None, half: float = 0.6):
+    """Pseudo-thresholds every `step` log units in [lo, hi] (prereg §5.5, R3 Q2).
+    Skip p if ln p lies in (ln R - skip_below, ln R + skip_above) for any round level R. Asymmetric because R's
+    excluded window is [-0.15, +0.10): with a +/-0.10 headline window a placebo must sit >= 0.25 below R and
+    >= 0.20 above R for R's bunching mass to stay out of it. Also drop p if its fit window (ln p - half)
+    starts below the data floor (max of the 620 SOL drop at SOL's maximum and the $250k fine-pull screen)."""
     pts = np.log(lo) + step * np.arange(int(np.floor((np.log(hi) - np.log(lo)) / step + EPS)) + 1)
-    lv = np.log(np.array(list(round_levels) + list(extra_skip_levels), dtype=float))
-    keep = np.all(np.abs(pts[:, None] - lv[None, :]) >= skip - EPS, axis=1)
-    if grad_floor_usd is not None:
-        keep &= pts - skip >= np.log(grad_floor_usd)
+    lv = np.log(np.asarray(round_levels, dtype=float))
+    d = pts[:, None] - lv[None, :]
+    keep = ~np.any((d > -skip_below + EPS) & (d < skip_above - EPS), axis=1)
+    if data_floor_usd is not None:
+        keep &= pts - half >= np.log(data_floor_usd) - EPS
     return np.exp(pts[keep])
 
 
@@ -233,6 +283,22 @@ def wilson(k: int, n: int, z: float = 1.959964):
     c = (p + z**2 / (2 * n)) / den
     h = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / den
     return p, c - h, c + h
+
+
+def pass_through_cf(fit: "Fit", x: np.ndarray, side: float = HEADLINE_SIDE):
+    """Observed vs counterfactual-implied pass-through at T (R3 Q7 #8), with the lower level T*e^-side
+    (= 0.905T, aligned to bin edges). Counts above the excluded window are observed (unaffected by a wall);
+    counts inside [T e^-side, T e^excl_hi) use the fitted counterfactual."""
+    x = np.asarray(x)
+    lnT = fit.lnT
+    lo_e, hi_e = fit.edges[:-1], fit.edges[1:]
+    own_hi = hi_e[fit.own].max()
+    n_far = int((x >= own_hi).sum())
+    in_lo = (lo_e >= lnT - side - EPS) & (hi_e <= own_hi + EPS)
+    in_hi = (lo_e >= lnT - EPS) & (hi_e <= own_hi + EPS)
+    obs_rate = (int((x >= lnT).sum())) / max(1, int((x >= lnT - side).sum()))
+    cf_rate = (n_far + fit.cf[in_hi].sum()) / (n_far + fit.cf[in_lo].sum())
+    return {"observed": obs_rate, "counterfactual": float(cf_rate)}
 
 
 def pass_through(x: np.ndarray, T: float):

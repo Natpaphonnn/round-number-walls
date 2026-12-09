@@ -14,3 +14,4 @@ __pycache__/
 .pytest_cache/
 # local-only notes
 notes/AGENT_PROMPT_*.md
+notes/FABLE_*.md

@@ -1,232 +1,291 @@
 # Pre-registration: "The $1M Wall" (repo `round-number-walls`)
-**Status: DRAFT v0.2, 9 Dec 2026. Written to the FABLE R2 spec (A3, B5–B8). NOT TAGGED.**
-Order of steps:
-1. FABLE R3 review of this file.
-2. Commit and tag `prereg-v1`.
-3. Only after the tag: any histogram, ratio or below/above split of real peaks.
+**Status: v1.0, 9 Dec 2026. Incorporates FABLE R3 (Q1–Q8). To be tagged `prereg-v1` before any real-data peak pull or count script runs.**
+Nothing that depends on peak levels has been computed. The only real data fetched before the tag:
+- hourly SOLUSD;
+- on-chain pump.fun constants and fee tiers;
+- a megafilter completeness probe (pool lists and OHLCV row counts only, no prices).
 
-Before the tag, the only real-data outputs allowed are the blinded counts in §8, plus checks that involve no peaks (pool counts per day, supply checks, SOL price series).
-
-- Tagline: *"Do Solana tokens really stall just below $1M?"* If the verdict is "Myth" (§6), the title becomes **"The $1M Wall Is a Myth"**.
+- Tagline: *"Do Solana tokens really peak just below $1M?"* If the verdict is "Myth", the title becomes **"The $1M Wall Is a Myth"**.
 - Claim tested, not assumed: "Tokens are N× more likely to peak just below $1M market cap than just above."
 - A null result is a valid finding.
-
-Items marked **[R3?]** are places where I made a call the spec did not fully settle. Each one is listed in §11 for the reviewer.
+- Wording rule: say **"peak just below"**, never "stall" (the data show where tokens peak, not that they pause).
 
 ---
 
 ## 1. Cohort and data budget
 
-### 1.1 Primary cohort
-- **PumpSwap pools** (`dexes=pumpswap`) on Solana, discovered with `GET /onchain/pools/megafilter?networks=solana&dexes=pumpswap&sort=pool_created_at_desc`.
-- Discovery runs in 24 h `pool_created_hour_min/max` slices with 2 h overlap. Results are de-duplicated by pool address and filtered on the exact `pool_created_at`.
-- Why PumpSwap: one launch path (pump.fun bonding curve → PumpSwap) and uniform 1B supply.
-- Only pools whose base token is the launched token are kept. Pools with SOL or a stablecoin as base are dropped.
-- **One pool per token**: the earliest-created PumpSwap pool, which is the canonical migration pool.
+### 1.1 Cohort source: union of two lists, with a coverage check (R3 Q5)
+Why not one list:
+- The Trading project's 2025 probe found that megafilter returned 14 of 17 active pools but only **48 of 1,225 dead pools (4%)**, so megafilter alone is survivor-biased.
+- This project's 9 Dec probe (§1.6) compared megafilter with an independent on-chain list of pump.fun→PumpSwap migrations.
+
+**List A, trade-minute sampling (main source):**
+- Draw minutes uniformly at random, without replacement, from the frame **1 Aug 2026 00:00 UTC – 10 Dec 2026 00:00 UTC**. This spans the full window in which cohort tokens can peak, not just their creation window. The frame is shuffled once with seed **20261209** and processed in that fixed order.
+- For each minute m: `GET /onchain/networks/solana/tokens/So11111111111111111111111111111111111111112/trades/range?from=m&to=m+59&per_page=300`, **2 pages** (cursor).
+- Keep trades with `pool_dex = pumpswap` and collect their `pool_address`.
+- Resolve unseen pools with `GET /onchain/networks/solana/pools/multi/{≤50 addrs}?include=base_token,quote_token,dex`.
+
+**List B, megafilter (second list):**
+- `GET /onchain/pools/megafilter?networks=solana&dexes=pumpswap&sort=pool_created_at_desc`, in **daily** `pool_created_hour_min/max` slices (2 h overlap) covering the cohort creation window, paged until a page has fewer than 20 pools.
+
+**Cohort definition:**
+- PumpSwap pools with `pool_created_at` inside the cohort window (§1.3), WSOL quote, and base token ≠ SOL or stablecoin.
+- **One pool per token:** its earliest-created PumpSwap pool.
+- **Union of A and B.** Each token carries two flags: `found_by_trades` and `found_by_megafilter`.
+
+**Two-list coverage check (counts only, so safe before any split is seen; reported in §8):**
+- Take tokens whose **screened** peak (max daily high × 1B) lies in [0.5T, 2T] at T = $1M.
+- Report: n(A), n(B), n(A∩B); coverage of A = n(A∩B)/n(B); coverage of B = n(A∩B)/n(A); and the Chapman estimate of the total, N̂ = (n_A+1)(n_B+1)/(n_AB+1) − 1.
+- Caveat, stated in advance: both lists favour active tokens, so they are positively dependent. N̂ is an underestimate and the coverage figures are upper bounds.
+- **Wording rule:** call the cohort "near-complete" only if union coverage n(A∪B)/N̂ ≥ 90%. Otherwise say: "a sample of N tokens, estimated to be about X% of those that reached this range".
+- Coverage is also reported per creation month.
+
+**Why size-biased selection doesn't bias W:** W compares counts just below and just above one level against a smooth curve. Selection that varies smoothly with peak size scales both sides alike and cancels. It would bias W only if the chance of being found jumped at the level, and neither source depends on the peak level. Selection does change n and the wording: results describe "tokens found", and base rates such as pass-through apply to that set.
+**Robustness (named):** W for tokens found by megafilter, and W for tokens found **only** by trades.
 
 ### 1.2 Secondary cohort
-Other Solana DEXes in the megafilter, excluding bonding-curve DEX ids (`pump-fun`, `raydium-launchlab`, `meteora-dbc`, and any other curve id in `/onchain/networks/solana/dexes`; the list is frozen and committed at pull time). Same pipeline. Reported separately and never pooled into the headline.
+Other Solana DEXes. Optional, run after the primary only if budget remains, and never pooled into the headline.
 
 ### 1.3 Window
-- **Start:** pools created **1 Aug – 31 Oct 2026** (UTC).
-- **Cohort end ≥ 40 days before the snapshot.** The snapshot is the per-pool fetch time of the daily OHLCV. With a cohort ending 31 Oct, the snapshot must be at or after **10 Dec 2026 00:00 UTC**. A pull started earlier uses a cohort end of snapshot − 40 d.
+- Pools created **1 Aug – 31 Oct 2026** (UTC).
+- **Snapshot ≥ 40 days after cohort end:** daily OHLCV for the screen is fetched no earlier than **10 Dec 2026 00:00 UTC**. Discovery (lists A and B, `pools/multi`) may run earlier.
 
 ### 1.4 Extension rule (written in advance)
-- Run the **blinded count** (§8): the number of settled primary peaks with market cap in [0.5T, 2T] at **T = $1M**.
-- If it is **< 4,000**, extend the cohort **back one calendar month** (Jul, then Jun, …) and recount.
-- Stop at the first of:
-  - (a) count ≥ 4,000;
-  - (b) the next month would push projected calls past the budget (§1.5);
-  - (c) the next month fails the megafilter-completeness criterion taken from the Trading project's **result** [placeholder, to be inserted after I receive it; months judged incomplete are not added];
-  - (d) 1 Jan 2026 reached.
-- Whatever count results is used. If it is below 4,000, the report says so.
+- If the blinded settled count in [0.5T, 2T] at $1M (§8) is **< 4,000**, extend the creation window back one month at a time (Jul, then Jun, …).
+- Each extension repeats list B for the new month. For list A, it adds minutes drawn from that month onward, from the same seeded procedure extended to an earlier frame start.
+- Stop at the first of: (a) count ≥ 4,000; (b) projected calls past the budget; (c) 1 Jan 2026 reached; (d) the build deadline (screening must finish by 14 Dec 2026 12:00 UTC).
+- **No month is dropped for incompleteness.** Coverage is reported per month instead (R3 Q5).
 
-### 1.5 Call path and budget
-- Call path:
-  1. megafilter pages;
-  2. **daily OHLCV screen** for every pool;
-  3. hourly and minute pulls (§3) **only for pools whose screened peak** (max daily high × supply) **> $60k**.
-- Budget: **≤ 150,000 CoinGecko calls** for this project and **≤ 200 RPM**. The client throttles to 180 RPM. The Trading project uses the other 250k.
-- Projected calls are checked against the remaining credit (`GET /key`) before each extension step.
+### 1.5 Call path, screen and budget (R3 Q5)
 
-## 2. Market cap and supply (B7)
-- **Supply S_i** = total supply from Solana RPC **`getTokenSupply(mint)`** (uiAmount) at the snapshot.
-- **Market cap = USD price × S_i**. This is total supply, i.e. FDV; it matches the pump.fun / GeckoTerminal "market cap".
-- Flag a token if |S_i − 1,000,000,000| / 1e9 > 0.1%. **The primary analysis keeps flagged tokens. The robustness check drops them.**
-- Throughput fallback, only if per-token `getTokenSupply` is infeasible on public RPC: the mint `supply` field via `getMultipleAccounts(jsonParsed)`, validated by exact equality against `getTokenSupply` on a 5% random sample. On 9 Dec both methods returned identical raw supply for BONK.
-- Limitation: supply is current, not at the peak. For pump.fun mints, mint authority is revoked at creation, so supply can only fall (burns).
+| Step | Calls (estimate) | Rule |
+|---|---|---|
+| Megafilter daily slices (≈92 days) | ≤ 5,000 | — |
+| Trade minutes, 2 pages each | ≤ 30,000 | ≤ 15,000 minutes; stopping rule below |
+| `pools/multi`, 50 per call | ≈ 3,000 | — |
+| **Daily OHLCV screen**, one per cohort pool | **cap 80,000** | The cap limits how many minutes are sampled |
+| Hourly + minute fine pulls, screened peak ≥ **$250k** | ≤ 30,000 | ≈ 6 per token |
+| SOL price, key checks | < 100 | — |
+| **Total** | **≤ 150,000 (hard)** | ≤ 180 RPM; the Trading project pulls at the same time |
 
-## 3. Peak definitions (B5)
-Source: `GET /onchain/networks/solana/pools/{pool}/ohlcv/{day|hour|minute}?currency=usd&token=base` → `[ts, o, h, l, c, volume_usd]`. Empty intervals are skipped.
+- **Fine-pull screen: $250k on nominal 1B supply.** A daily high is never below a minute close, and real supply can only be ≤ 1B for pump.fun mints. So no token with primary peak ≥ $250k is missed.
+- **Data floor:** $250k, which exceeds the 620-SOL drop at SOL's 2026 maximum (620 × $124.42 = $77k).
+- **Minute-sampling stopping rule:** sample in batches of 500 minutes and stop at the first of:
+  - (i) 15,000 minutes;
+  - (ii) projected screen calls (distinct cohort pools) ≥ 80,000;
+  - (iii) projected total ≥ 140,000. Projection = calls used + unscreened cohort pools + 6 × (pools still to fine-pull, estimated at the running screen pass rate, or 25% before any screen);
+  - (iv) 10 Dec 2026 06:00 UTC, so the screen can finish before 11 Dec.
+- The number of minutes drawn is whatever these rules allow. Order and seed are fixed.
 
-**Primary peak P_i = highest MINUTE CLOSE with minute volume ≥ $500, × S_i.**
-1. Daily candles for the pool's whole life (screen).
-2. Hourly candles for the **3 days with the highest daily high**. These 3 days are guaranteed to contain the 3 highest hourly highs: any other day's daily high is ≤ the 3rd-highest hour's high.
-3. Take the **3 hours with the highest hourly high**.
-4. Pull 1-minute candles for each of those hours **±1 h** (3 h windows; overlapping windows merged).
-5. P_i = the largest minute close among minutes with volume_usd ≥ $500. If the top minute fails the floor, take the next qualifying one, and so on.
-6. If no minute in the windows qualifies, the token has no primary peak. It is excluded from the primary analysis, and the count is reported.
+### 1.6 Completeness probe already run (9 Dec, before the tag, no prices)
+- Three fixed 3-hour windows: 19 Aug 12:00, 17 Sep 02:00 and 14 Oct 19:00 UTC.
+- For each, an **independent on-chain list** of pump.fun→PumpSwap migrations: every pump `migrate` instruction, found through the migration account `39azUYFWPz3VHgKCf3VChUwbpURdCHRxjWVowf5jUJjg` (= `Global.withdraw_authority`, present in every `migrate`).
+- Compared with megafilter for the same hours. Results are in `notes/STATUS.md`. First window: 18 migrations on-chain; megafilter returned 0 of them (and 6 other PumpSwap pools); `pools/multi` knew all 18.
+- **Pre-registered use, descriptive only:** after discovery, report the share of these on-chain migrations found by list A, by list B and by the union. This is a coverage estimate against a complete list for those 9 hours.
+- Enumerating all ≈13–16k migrations on-chain is too slow on public RPC (≈110 RPC calls per hour of window). It stays a later option if a paid RPC is available.
+
+## 2. Market cap and supply (B7; PASS)
+- Supply S_i = total supply from Solana RPC **`getTokenSupply(mint)`** at the snapshot. Market cap = USD price × S_i, i.e. total supply (FDV).
+- Flag a token if |S_i − 1e9|/1e9 > 0.1%. The primary analysis **keeps** flagged tokens; the robustness check drops them.
+- Fallback, only if public RPC is too slow: `getMultipleAccounts(jsonParsed)` mint supply, validated by exact equality with `getTokenSupply` on a 5% sample.
+
+## 3. Peak definitions
+Source: `GET /onchain/networks/solana/pools/{pool}/ohlcv/{day|hour|minute}?currency=usd&token={mint}` → `[ts, o, h, l, c, volume_usd]`. Empty intervals are skipped.
+
+**Primary peak P_i = highest MINUTE CLOSE with minute volume ≥ $500, × S_i.** Found exactly by branch-and-bound (R3 Q7 #5):
+1. Daily candles for the pool's whole life (the screen).
+2. Visit hours in **descending hourly high**. Hourly candles are fetched day by day in descending daily high, because a daily high bounds every hour in that day.
+3. For each visited hour, pull its 60 minute candles. Update the best qualifying minute close (volume ≥ $500).
+4. **Stop** when the next hour's high, or the next unfetched day's daily high, is ≤ the best qualifying close so far.
+5. **Cap: 8 hours** of minute pulls. If the cap binds, the best qualifying close so far is used and the token is flagged `capped`; the count is reported.
+6. If no visited minute qualifies, the token has no primary peak. It is excluded, and the count is reported.
 
 **Secondary peaks** (robustness):
-- (a) **hourly high**: the max hourly high, exact from step 2;
-- (b) **hourly close**: the max hourly close. Found by branch-and-bound: visit days in descending daily high, fetch their hourly candles, and stop once the next day's daily high ≤ the best close so far.
+- hourly high: max over fetched hours, exact, since it lies in the top daily-high day;
+- hourly close: branch-and-bound over days.
 
-## 4. Eligibility
+**SOL-denominated peak:** P_i^SOL = P_i / SOLUSD at the peak hour, from CoinGecko hourly SOLUSD.
 
-### 4.1 Settled rule
-- The **running high** is the running max of the daily-high series.
-- A token enters only if **(no new running high in the 14 days before the snapshot) OR (last daily close ≤ 50% of the running high)**.
+## 4. Eligibility, levels and fee tiers
+
+### 4.1 Settled rule (PASS)
+- A token enters only if **(no new running high of the daily high in the 14 days before the snapshot) OR (last daily close ≤ 50% of the running high)**.
 - Robustness: 7 and 30 days.
-- The **unsettled count** is reported, per threshold window, in the blinded count and in the results.
-- Why: a token still making highs, or within 2× of its high, may not have peaked yet.
+- Unsettled counts are reported.
 
-### 4.2 Graduation band
-- The pump.fun bonding curve graduates at a fixed SOL level. **On-chain check, 9 Dec 2026**: pump.fun `Global` account `4wTV1YmiEkRvAtNtsSGPtUrqRYQMe5SKy2uB4Jjaxnjf` (program `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`, slot 479,248,734):
-  - `initial_virtual_token_reserves` = 1,073,000,000;
-  - `initial_virtual_sol_reserves` = 30 SOL;
-  - `initial_real_token_reserves` = 793,100,000;
-  - `token_total_supply` = 1,000,000,000.
-- Constant product → at graduation (all 793.1M curve tokens sold): real SOL = 85.005 SOL, price = 4.1088e-7 SOL/token, **market cap = 410.88 SOL**.
-- **Rule:** drop every token whose peak < **620 SOL-equivalent**, i.e. 1.5 × 410.88 = 616 SOL, rounded up. SOL-equivalent = peak USD market cap ÷ SOLUSD at the peak hour, using hourly `/coins/solana/market_chart/range`.
-- Limitation: the curve constants are today's values. Any change during Aug–Oct 2026 would show up as a shift in the post-migration opening market cap. That opening level is checked against 410.88 SOL as a peak-free validation (median of first-hour open market cap / SOLUSD); the result is reported.
+### 4.2 Graduation floor (PASS)
+- On-chain check, 9 Dec 2026: pump `Global` `4wTV1YmiEkRvAtNtsSGPtUrqRYQMe5SKy2uB4Jjaxnjf`, slot 479,248,734:
+  - virtual token reserves 1,073,000,000;
+  - virtual SOL reserves 30;
+  - real token reserves 793,100,000;
+  - supply 1e9.
+- This gives graduation at 85.005 real SOL = **410.88 SOL market cap**.
+- **Drop tokens with peak < 620 SOL-equivalent.**
+- With the $250k data floor (§1.5), this rule binds only for SOL > $403, which is outside 2026's range. It is kept for documentation and for the SOL-space analysis.
+- Peak-free validation: the median first-hour open market cap / SOLUSD of cohort pools should be ≈ 411 SOL.
 
-### 4.3 PumpSwap fee-tier breakpoints
-- Read on-chain on 9 Dec 2026 from the pump fee program (`pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ`), `FeeConfig` PDA `5PHirr8joyTMp9JMm6nW7hNDVyEYdkzDqazxPD7RaTjx` (seeds `"fee_config"`, PumpSwap program `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA`), slot 479,248,930.
-- 25 tiers keyed to **market cap in SOL**. Breakpoints (SOL):
-  - 420 (creator fee 30 → 95 bps; total 125 → 120 bps);
-  - then 1,470, 2,460, 3,440, 4,420, 9,820, 14,740, 19,650, 24,560, 29,470, 34,380, 39,300, 44,210, 49,120, 54,030, 58,940, 63,860, 68,770, 73,681, 78,590, 83,500, 88,400, 93,330, 98,240. Each step after 420 cuts the creator fee by 2–5 bps.
-- The decoded table is committed as `data_public/pumpswap_fee_tiers_2026-12-09.csv`. Tiers were introduced on 1 Sep 2025 (pump.fun "Dynamic Fees V1"). Today's on-chain values are assumed for the cohort.
-- **Collision:** 9,820 SOL ≈ **$0.98M at SOL $100**. The fee breakpoint nearest $1M moves with the SOL price, but $1M does not.
-- How they become "excluded levels" **[R3?]**:
-  - (a) In every fit, any 0.05 bin overlapping [ln(F·SOL_p05), ln(F·SOL_p95)] is dummied, for the breakpoints **420, 1,470, 2,460, 4,420 and 9,820 SOL** (the only breakpoints within ln T ± 0.8 of $100k, $500k or $1M at plausible SOL prices). **Exception:** the threshold's own excluded window is already dummied.
-    - SOL_p05 and SOL_p95 are the 5th and 95th percentiles of hourly SOLUSD over 1 Aug – snapshot. That series comes from the SOL price, not from peaks.
-  - (b) **Separation test**, pre-stated. Split eligible tokens at the median SOLUSD at the peak hour, and estimate the $1M ratio in each half.
-    - A USD wall stays at $1M in both halves.
-    - A fee wall moves to 9,820 × SOL price.
-    - Also reported: bunching at 9,820 SOL on x_SOL = ln(peak in SOL), same estimator.
-  - (c) The placebo grid (§5.4) skips ±0.2 around 9,820 × median SOLUSD. It does **not** skip every breakpoint: above about 14,740 SOL the breakpoints are less than 0.4 log units apart, so skipping all of them would remove every placebo above about $1.4M.
+### 4.3 PumpSwap fee tiers (R3 Q1)
+- Read on-chain on 9 Dec 2026 from `FeeConfig` `5PHirr8joyTMp9JMm6nW7hNDVyEYdkzDqazxPD7RaTjx` (fee program `pfeeUxB6…ojVZ`, seed `"fee_config"` + PumpSwap program).
+- 25 tiers keyed to market cap in SOL. Breakpoints: 420, 1,470, 2,460, 3,440, 4,420, **9,820**, **14,740**, 19,650, … 98,240 SOL. After 420, each step cuts the creator fee by 2–5 bps. The table is in `data_public/pumpswap_fee_tiers_2026-12-09.csv`.
+- **No fee-band dummies in the primary fit.**
+  - Reason: W is computed from observed counts in the headline window, so dummies can't clean it.
+  - Also, the 9,820-SOL band at SOL p05–p95 spans about $740k–$1.2M and would dummy about 11 of 24 bins.
+  - Fee-band dummies are a **robustness run only**.
+- **No placebo skip around 9,820 SOL.** It falls inside $1M's own skip anyway.
+- **Fee-mechanism test:** W in SOL space at **14,740 SOL**, the only tier clear of every round SOL level's window. No bunching there means fee steps don't make walls. The 9,820-SOL tier sits 1.8% below 10,000 SOL and can't be told from it directly.
+- Observation (unverified): the tiers look like round USD levels converted at about $204/SOL, e.g. 2,460 SOL ≈ $500k, 9,820 SOL ≈ $2M. If so, the tier landing near $1M today is a coincidence of the SOL price.
 
-### 4.4 Thresholds
-- Primary: **$1M**. Family: **$100k, $500k, $5M, $10M**.
-- **$100k is exploratory.** Its fit window (ln T ± 0.6 = $55k–$182k) overlaps the 620 SOL drop, about $50k–$80k at SOL $80–130.
+### 4.4 Thresholds (R3 Q5)
+- **Primary: $1M.**
+- **Family: $500k, $5M, $10M**, with Holm adjustment across the three.
+- **$100k is dropped**: it sits below the $250k data floor, its window touches the graduation band, and it would take most of the fine-pull calls.
 
-## 5. Estimator (B6)
+## 5. Estimator (PASS, with R3 code fixes)
 
-### 5.1 Variable and bins
-- x = ln(P_i in USD). SOL version as robustness: x_SOL = ln(P_i / SOLUSD at the peak hour), with thresholds 1k, 5k, 10k, 50k and 100k SOL.
-- Fit window: **ln T ± 0.6**. Robustness ±0.45 and ±0.8.
-- **Bin width 0.05.** Robustness 0.025 and 0.10. Bins are aligned so that ln T is a bin edge.
+### 5.1 Variable, bins, windows
+- x = ln(P_i, USD).
+- Fit window **ln T ± 0.6**; robustness ±0.45, ±0.8.
+- Bin width **0.05**; robustness 0.025, 0.10. Bins are aligned so ln T is an edge.
+- The code asserts that the fit half-width and the headline side (0.10) are whole multiples of the bin width.
 
-### 5.2 Excluded window and dummies
-- Own excluded window, relative to ln T: **[−0.15, +0.10)**. Robustness [−0.10, +0.10) and [−0.20, +0.15).
-- **Dummied bins:**
-  - each bin in the own window;
-  - each bin overlapping the [−0.15, +0.10) window of **any other round level**. Round levels are 1×, 2×, 2.5×, 3× and 5×10^k for k = 4…7, i.e. $10k–$50M;
-  - the fee-tier bands from §4.3(a).
+### 5.2 Excluded and dummied bins
+- Own excluded window: **[−0.15, +0.10)** relative to ln T. Robustness [−0.10, +0.10), [−0.20, +0.15).
+- Also left out: every bin overlapping the [−0.15, +0.10) window of any **other round level** (1, 2, 2.5, 3, 5 ×10^k, $10k–$50M).
+- In SOL space the same rule applies with SOL round levels.
 
 ### 5.3 Counterfactual and estimands
-- Counterfactual: **Poisson regression** of bin counts on a **cubic** in the bin midpoint (centred at ln T), plus **one dummy per dummied bin**. Robustness: orders 2 and 4.
-- The counterfactual for each bin is the polynomial prediction with the dummies switched off.
+- **Poisson regression of bin counts on a cubic** in the bin midpoint (centred, scaled), **fitted on the non-dummied bins only**. This is equivalent to one dummy per left-out bin, but zero-count bins can't break it (R3 Q7 #1). Robustness orders 2 and 4.
 - Estimands:
-  - **b** = Σ(obs − cf) over the excluded bins below ln T (excess mass);
-  - **m** = Σ(cf − obs) over the excluded bins at or above ln T (missing mass);
-  - also b/cf_below, normalised.
-- **HEADLINE: the normalised wall ratio**
-  W(T) = [obs(ln T − 0.10, ln T) / obs(ln T, ln T + 0.10)] ÷ [cf(same below) / cf(same above)],
-  with 0.10 on each side (two 0.05 bins each).
-  **The raw ratio is never the headline.** A smooth, falling, power-law density gives a raw ratio of about 1.2–1.3 with no wall. Example: density ∝ e^{−x} gives (e^{0.1} − 1)/(1 − e^{−0.1}) = 1.105 per 0.10 side; steeper tails give more. The raw ratio is shown only next to W, with that explanation.
+  - b = Σ(obs − cf) over own-window bins below ln T;
+  - m = Σ(cf − obs) over own-window bins at or above ln T;
+  - b/cf_below.
+- **HEADLINE: normalised wall ratio**
+  W = [obs(ln T − 0.10, ln T) / obs(ln T, ln T + 0.10)] ÷ [cf(same) / cf(same)].
+  The raw ratio is shown only as context: a smooth power-law density gives about 1.1–1.3 with no wall.
 
 ### 5.4 Uncertainty
-- **Bootstrap over tokens, clustered by pool-creation day (UTC):** resample days with replacement; 2,000 resamples; full refit in each; seed **20261209**.
-- 95% percentile CIs.
-- Two-sided bootstrap p-value for H0: log W = 0, computed as 2·min(share of draws with log W* ≤ 0, share ≥ 0), with a floor of 1/2000.
+- Bootstrap over tokens, **clustered by pool-creation day**: 2,000 resamples, full refit in each, seed 20261209, 95% percentile CI.
+- p-value for log W = 0 from the bootstrap.
+- **Failed draws** (fit error) and **infinite or zero** W draws are counted and reported. If they exceed **1%** of draws, the analysis stops and the cause is investigated before any result is reported (R3 Q7 #2).
+- SE(ln W) = bootstrap SD of ln W*; z = ln W / SE.
 
-### 5.5 Placebos
-- Pseudo-thresholds every **0.1 log units** from ln($80k) to ln($12M).
-- Skip any point within **±0.2** of:
-  - any round level (§5.2);
-  - 9,820 SOL × median SOLUSD (§4.3c);
-  - the graduation band, i.e. any point with T·e^{−0.2} < 620 SOL × SOL_p95.
-- Each placebo gets the same estimator, with its own dummies.
-- Report **$1M's rank** among the placebos by W.
-- With today's grid, the round-level skips alone leave **15 placebos** in $80k–$12M (computed in `rnw.estimator.placebo_grid`). The spec expected about 40 **[R3?]**. Fallback written in advance: if fewer than 20 placebos remain, the grid step becomes 0.05. Neighbouring placebos then share data, which is disclosed.
+### 5.5 Placebos (R3 Q2)
+- Grid every **0.05** log units from ln($80k) to ln($12M).
+- **Asymmetric skip:** drop p if ln p ∈ (ln R − 0.25, ln R + 0.20) for any round level R.
+- **Data floor:** drop p if ln p − 0.6 < ln(max($250k, 620 SOL × SOL max)) = ln($250k).
+- This leaves **16 placebos**: $621k, 653k, 687k, 722k, 759k; $1.25M, 1.32M, 1.38M, 1.45M, 1.53M; $3.76M; $6.20M, 6.52M, 6.85M, 7.20M, 7.57M. Neighbours share data, which is disclosed.
+- A placebo **counts only with ≥ 100 tokens per side**.
+- **$1M is ranked on z = ln W / SE** among itself and the counted placebos.
+- The rank checks the counterfactual; it is not the test. The bootstrap CI of W stays primary. The placebos nearest $1M (similar n) are the most informative and are shown first.
 
-### 5.6 Roundness tiers (descriptive)
-- Tier 1: 10^k.
-- Tier 2: 5×10^k.
-- Tier 3: other round (2, 2.5, 3 ×10^k).
-- Tier 4: not round, i.e. the placebos.
-- Report pooled log W by tier: inverse-variance weights from the bootstrap; levels with ≥ 200 tokens per side.
+### 5.6 Roundness tiers (descriptive; may wait until after the tag)
+Pooled ln W by tier: 10^k; 5×10^k; other round (2, 2.5, 3); not round (placebos).
 
 ### 5.7 Cross-checks
-- **Density test at ln T:** `rddensity` (Cattaneo–Jansson–Ma), local-polynomial density discontinuity test, default bandwidth. If the Python port is unavailable, use McCrary (2008) with a bin width of 0.05 and the default bandwidth.
-- **Pass-through rate:** among tokens whose peak reached ≥ 0.9T, the share whose peak reached ≥ T. Wilson 95% CI. Compared with the same statistic at every placebo level ("ordinary levels").
+- **Density test at ln T:** rddensity or McCrary, whichever installs. May be added after the tag; method fixed here.
+- **Pass-through rate** at $1M: share of tokens with peak ≥ T among those with peak ≥ T·e^{−0.10} (≈ 0.905T, aligned to bins), with a Wilson CI. Compared with:
+  - (a) the **counterfactual-implied rate**: observed counts above the excluded window plus fitted counts inside it (R3 Q7 #8);
+  - (b) the same rate at the **ten placebos nearest $1M**. Distant levels are not used, because pass-through depends on the local slope.
 
-## 6. Primary test, family, verdict words (pre-stated)
+## 6. Primary test, family, verdict (R3 Q3)
 
 ### 6.1 Tests
-- **Primary:** W($1M), single and pre-specified, with a 95% bootstrap CI.
-- **Family:** W at $100k (exploratory), $500k, $5M and $10M, with **Holm** adjustment across these four.
+- **Primary:** W($1M) with a 95% CI.
+- **Family:** W at $500k, $5M and $10M, with Holm adjustment over these three.
 
 ### 6.2 Verdict
-- "Per side" means the observed count in each 0.10 headline window.
-- Rules are applied in this order; the first match wins:
+"Per side" means the observed count in each 0.10 headline window. Applied **in order; the first match wins**:
 
-| Verdict | Condition |
+| Order | Verdict | Condition |
+|---|---|---|
+| 1 | **Wall** | W ≥ 1.3, CI lower bound > 1.1, and z above all counted placebos or all but one |
+| 2 | **No meaningful wall ("Myth")** | CI inside [0.9, 1.15] and ≥ 300 tokens per side |
+| 3 | **Weak wall** | CI lower bound > 1.0 |
+| 4 | **Reverse** | CI upper bound < 1.0 |
+| 5 | **Not enough tokens to tell** | anything else |
+
+**Low-n fallback:** if $1M has < 200 tokens per side, the lead is a **pooled estimate**.
+- Stack $500k, $1M, $5M and $10M on d = x − ln T. Each threshold has its own cubic, fitted on its non-dummied bins; W comes from summed observed and summed counterfactual counts.
+- The fit windows are **not disjoint**: $500k and $1M share $549k–$911k, and $5M and $10M also overlap. Tokens there enter two rows. Inference comes from the **token-level** cluster bootstrap, which recomputes the pooled statistic from resampled tokens.
+- The verdict words apply to the pooled W. $1M is shown in a forest plot.
+
+## 7. USD vs SOL (R3 Q6)
+CoinGecko's own hourly SOLUSD confirms R3's range. Monthly min–max of hourly prices:
+- Jul $72.60–83.39;
+- **Aug $71.02–109.27; Sep $96.43–124.42; Oct $93.78–123.37**;
+- Nov $65.35–96.78;
+- Dec (to 9th) $53.95–73.87.
+
+Over Aug–Oct: p05 $73.65, p95 $120.62; 22.2% of hours < $90.5 and 22.0% > $110.5. Over 1 Aug – 9 Dec: 41.3% < $90.5 and 15.6% > $110.5. Raw series cached in `data/raw/solusd_hourly.parquet`.
+
+| Element | Rule |
 |---|---|
-| **Wall** | W ≥ 1.3 **and** CI lower bound > 1.1 **and** $1M ranks above all placebos, or all but one |
-| **Weak wall** | 1.1 ≤ W < 1.3 **and** CI lower bound > 1.0 [R3?: the spec gives only "1.1–1.3"; I added "lower bound > 1"] |
-| **Myth** | CI entirely inside [0.9, 1.15] **and** ≥ 300 tokens per side |
-| **Not enough tokens to tell** | anything else |
+| Primary | W in USD at $1M, all eligible tokens |
+| **Key secondary** | W in **SOL space at 10,000 SOL**, same estimator on ln(P_i / SOLUSD at the peak hour), SOL round levels left out |
+| **Clean subsample** | Tokens whose peak hour had **SOL < $90.5 or > $110.5**. W at $1M (USD) and W at 10,000 SOL, each on this subsample. Runs only with **≥ 200 tokens per side**, pooled over the two outer buckets |
+| Clean subsample, strict (named check, added after the R3 synthetic test) | SOL < **$81.87** or > **$122.14**, i.e. 100·e^{∓0.20}. See note below |
+| Fee mechanism | W in SOL space at **14,740 SOL** |
 
-- **Low-n fallback:** if $1M has < 200 tokens per side, the lead is a **pooled estimate**.
-  - Stack all five thresholds on distance d = x − ln T. The fit windows are disjoint, because neighbouring thresholds are ≥ ln 2 = 0.69 apart.
-  - Sum bin counts over d and apply the same estimator.
-  - The verdict words apply to the pooled W.
-  - $1M is shown in a forest plot with the other four thresholds and the pooled estimate.
+**Note on the clean bounds**, from the synthetic test `test_sol_space_wall_under_varying_sol_price_is_not_a_usd_wall`:
+- A pure 10,000-SOL wall with SOL uniform on $71–$124 gives USD W at $1M ≈ 1.00 on the full sample, so no false USD wall.
+- On R3's clean subsample it gives USD W ≈ **0.90**. The SOL wall's own ±0.10 spread still reaches $1M's headline window.
+- On the strict subsample it gives USD W ≈ 1.00.
+- The spill-over always pushes the *other* unit's W **down**, so it can't create a false attribution. It can create a spurious "Reverse" and understate a wall in both units. Both bounds are reported; the R3 bounds decide the headline, and any disagreement is shown.
 
-## 7. USD vs SOL
-Reported **only if** SOLUSD at the peak hours varies by ≥ 15% across the eligible cohort, defined as p90/p10 of SOLUSD at the peak hour ≥ 1.15. Otherwise the app says **"USD and SOL walls not separable in this cohort"**. The separation test of §4.3(b) is reported either way.
+**Attribution headlines, fixed now.** Shown when the primary verdict is Wall or Weak wall, or when the SOL-space secondary is.
+- "USD wall" = the primary verdict is Wall or Weak wall **and**, if the clean subsample runs, its USD CI lower bound > 1.0.
+- "SOL wall" = the SOL-space verdict at 10,000 SOL is Wall or Weak wall **and**, if the clean subsample runs, its SOL CI lower bound > 1.0.
 
-## 8. Blinded count (the only real-peak output before the tag)
-- `scripts/blinded_count.py` runs §1–§4 and writes peaks to `data/derived/peaks_blind.parquet`. That file is gitignored and **not opened before the tag**.
-- It prints **only** these, per threshold:
+| Outcome | Headline |
+|---|---|
+| USD wall only | "The $1M wall is real" |
+| SOL wall only | "The wall is at 10,000 SOL, not $1M" |
+| Both | "Walls at both" |
+| Neither | "The $1M wall is a myth" |
+| Clean subsample below its floor and both flagged | "Tokens peak just below $1M, which in this period was also about 10,000 SOL. This cohort cannot tell which number traders anchor on." |
+
+In that last case the page adds that the take-profit implication is the same while SOL is near $100, but would differ if SOL moved away.
+
+## 8. Blinded count (runs only after the tag; counts only)
+- `scripts/blinded_count.py` runs §1–§4, writes peaks to `data/derived/peaks_blind.parquet` (gitignored; not opened by any person before the analysis step), and prints **only** these per threshold ($500k, $1M, $5M, $10M; 10,000 and 14,740 SOL):
   - n eligible;
-  - n with settled primary peak in **[0.5T, 2T]**;
-  - n in **[ln T − 0.10, ln T + 0.10)**, combined (not split);
-  - n unsettled;
-  - n with no qualifying minute;
-  - n below 620 SOL;
-  - n with supply flags.
+  - n settled with primary peak in **[0.5T, 2T]**;
+  - n in **[ln T − 0.10, ln T + 0.10)**, combined (never split);
+  - **projected per-side n = 0.45 × combined** (R3 Q4: the above side is the smaller one);
+  - n unsettled, n with no qualifying minute, n capped, n supply-flagged.
+- **SOL buckets (R3 Q6):** tokens in [0.5T, 2T] at $1M by SOLUSD at the peak hour: < $90.5, between, > $110.5. Same for the strict bounds.
+- **Two-list counts (R3 Q5):** in [0.5T, 2T] at $1M by *screened* peak: n(A), n(B), n(A∩B), coverage, Chapman N̂. Overall and per creation month.
+- **Probe-window coverage** against the on-chain list (§1.6).
 - **No below/above split, no histogram, no ratio.**
-- The [0.5T, 2T] count at $1M drives §1.4. The combined ±0.10 count, halved, is the projected per-side n used for §6.2's < 200 fallback. That projection is the one place where n is decided before the split is seen.
+- The [0.5T, 2T] count at $1M drives §1.4. The projected per-side n drives the §6.2 fallback.
 
-## 9. Robustness (all reported; none chosen after seeing results)
+## 9. Robustness (all reported; none chosen after results)
 - Peak: hourly high; hourly close.
-- Settled rule: 7 d and 30 d.
+- Settled rule: 7 d, 30 d.
 - Fit window: ±0.45, ±0.8.
 - Bin width: 0.025, 0.10.
 - Excluded window: [−0.10, +0.10), [−0.20, +0.15).
 - Polynomial order: 2, 4.
 - Drop supply-flagged tokens.
-- SOL denomination.
-- Secondary cohort (non-PumpSwap DEXes).
-- Cohort months separately.
+- Fee-band dummies (9,820 SOL band at SOL p05–p95).
+- Megafilter-found tokens only; trades-only tokens.
+- Strict clean subsample.
+- Each cohort month.
+- Secondary DEX cohort, if run.
 
-## 10. Presentation (B8, for later; fixed now so the result can't shape it)
-- **Chart 1:** bars of peak market cap for **$300k–$3M** on a log axis, with the counterfactual line and its bootstrap CI band, and a vertical line at $1M. The excess is shaded. The title states the finding in words, e.g. "Tokens are W× more likely to stall just below $1M than the curve predicts" or "No wall at $1M".
-- **Chart 2:** placebo strip. W with CI for every placebo, $1M highlighted, and its rank.
-- **Live "near a wall" list:** tokens currently within 10% below $1M (and below the family thresholds), each with the historical **pass-through rate** and its Wilson CI, labelled **"base rate, not a forecast, not advice"**. If the key is missing, the page falls back to static results.
-- Every data view carries "Data by CoinGecko API" attribution, and the endpoint used is named under each chart.
+## 10. Presentation (fixed now so the result can't shape it)
+- **Chart 1:** bars of peak market cap for **$300k–$3M** on a log axis, with the counterfactual line and its bootstrap CI band, and a vertical line at $1M. The excess is shaded. The title states the finding, e.g. "Tokens are W× more likely to **peak just below** $1M than the curve predicts" or "No wall at $1M".
+- **Chart 2:** placebo strip of z, or W with CI, with $1M highlighted and its rank shown.
+- **Live "near a wall" list:** tokens now within 10% below $1M, $500k, $5M or $10M, each with the historical pass-through rate and its Wilson CI, labelled "base rate, not a forecast, not advice". A static fallback is used if the key is missing.
+- "Data by CoinGecko API" attribution on every data view; the endpoint is named under each chart.
+- The coverage wording rule (§1.1) applies to every claim about "tokens".
 
-## 11. Open points for FABLE R3
-1. Fee-tier "excluded levels": I propose dummies for 5 breakpoints, a separation test, and a placebo skip only around 9,820 SOL (§4.3) instead of skipping every breakpoint. Literal application would remove all placebos above about $1.4M.
-2. Placebo count: the specified grid leaves 15, not about 40 (§5.5). I propose a fallback to a 0.05 step below 20.
-3. "Weak wall": I added a CI lower bound > 1.0 (§6.2).
-4. "Per bin" read as "per 0.10 headline side" (§6.2, §8).
-5. Settled rule computed on the daily series (running high and last close), not minute data.
-6. The megafilter completeness criterion for §1.4(c) is waiting on the Trading project's result.
-7. Snapshot ≥ 10 Dec 00:00 UTC, required by the 40-day rule with an end date of 31 Oct.
+## Deviations from FABLE R3 (made before the tag)
+1. Added the **strict clean bounds** ($81.87 / $122.14) as a named check, because of the synthetic finding in §7. R3's bounds still decide the headline.
+2. Added the **on-chain migration list** for the three probe windows as a descriptive third-list coverage check (§1.6). The migration account is now known, which R3 listed as unverified.
+3. Made R3's stopping rule for minute sampling concrete with explicit caps: 15,000 minutes, a projected total of 140k, and a wall-clock limit (§1.5). Pool discovery suggests about 13–16k cohort pools, so the 80k screen cap alone would never bind.
+4. Pass-through uses T·e^{−0.10} (0.905T), not 0.9T, so the level aligns with bin edges.
+5. Defined "USD wall" and "SOL wall" for the attribution headlines (§7).
 
-## Deviations
+## Deviations after the tag
 None yet.

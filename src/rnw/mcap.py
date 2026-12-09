@@ -56,26 +56,9 @@ def is_settled(daily, snapshot_ts: int, quiet_days: int = 14, drawdown: float = 
 
 
 def top_days(daily, k: int = 3) -> list[int]:
-    """Day-start timestamps of the k days with the highest daily high (prereg §3 step 2)."""
+    """Day-start timestamps of the k days with the highest daily high."""
     d = _df(daily)
     return [int(t) for t in d.nlargest(k, "h")["ts"]]
-
-
-def top_hours(hourly, k: int = 3) -> list[int]:
-    h = _df(hourly)
-    return [int(t) for t in h.nlargest(k, "h")["ts"]]
-
-
-def minute_windows(hour_starts, pad_s: int = 3600) -> list[tuple[int, int]]:
-    """[start, end) windows of each hour +/- pad, merged where they overlap or touch."""
-    iv = sorted((t - pad_s, t + 3600 + pad_s) for t in hour_starts)
-    merged: list[list[int]] = []
-    for a, b in iv:
-        if merged and a <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], b)
-        else:
-            merged.append([a, b])
-    return [(a, b) for a, b in merged]
 
 
 def primary_peak_price(minutes, vol_floor: float = MINUTE_VOL_FLOOR):
@@ -86,6 +69,48 @@ def primary_peak_price(minutes, vol_floor: float = MINUTE_VOL_FLOOR):
         return None, None
     i = q["c"].idxmax()
     return float(q.at[i, "c"]), int(q.at[i, "ts"])
+
+
+MAX_MINUTE_HOURS = 8
+
+
+def primary_peak_bnb(daily, fetch_hourly_for_day, fetch_minutes_for_hour, vol_floor: float = MINUTE_VOL_FLOOR,
+                     max_hours: int = MAX_MINUTE_HOURS):
+    """Primary peak (prereg §3, R3 Q7 #5): highest minute close with volume >= floor, found exactly by
+    branch-and-bound. Hours are visited in descending hourly high; hourly candles are fetched day by day in
+    descending daily high (a daily high bounds every hour in it). Stop when the next hour's high (or next
+    unfetched day's high) is <= the best qualifying close so far. At most `max_hours` minute pulls (cap).
+    Returns dict(price, ts, hours_visited, days_fetched, capped, hourly_high, hourly_high_ts)."""
+    days = _df(daily).sort_values(["h", "ts"], ascending=[False, True]).reset_index(drop=True)
+    hours = pd.DataFrame(columns=OHLCV_COLS)
+    visited: set[int] = set()
+    best, best_ts, n_hours, n_days, capped = -np.inf, None, 0, 0, False
+    while True:
+        next_day_high = float(days.at[n_days, "h"]) if n_days < len(days) else -np.inf
+        cand = hours[~hours["ts"].isin(visited)]
+        top = cand.loc[cand["h"].astype(float).idxmax()] if len(cand) else None
+        top_high = float(top["h"]) if top is not None else -np.inf
+        if next_day_high > top_high:            # an unfetched day may hold a higher hour
+            if next_day_high <= best:
+                break
+            hr = _df(fetch_hourly_for_day(int(days.at[n_days, "ts"])))
+            n_days += 1
+            hours = pd.concat([hours, hr], ignore_index=True) if len(hours) else hr
+            continue
+        if top is None or top_high <= best:
+            break
+        if n_hours >= max_hours:
+            capped = True
+            break
+        visited.add(int(top["ts"]))
+        n_hours += 1
+        price, ts = primary_peak_price(fetch_minutes_for_hour(int(top["ts"])), vol_floor)
+        if price is not None and price > best:
+            best, best_ts = price, ts
+    hh = hourly_high_peak(hours) if len(hours) else (None, None)
+    return {"price": None if best_ts is None else best, "ts": best_ts, "hours_visited": n_hours,
+            "days_fetched": n_days, "capped": capped, "hourly_high": hh[0], "hourly_high_ts": hh[1],
+            "hourly": hours}
 
 
 def hourly_high_peak(hourly):
