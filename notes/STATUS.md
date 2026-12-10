@@ -55,3 +55,13 @@ Independent list = on-chain pump.fun `migrate` instructions (migration account 3
 - **Helius:** 161,154 requests (≈ credits): `getTransaction` 157,241, `getSignaturesForAddress` 2,422, slot search 1,491. 0 public-RPC requests. No watchdog restarts.
 - **Screen (prereg v1.2 A4):** p = min(1, 100,000 / 102,544) = 0.9752, so about 100k pools, screened in hash order.
 - **Start rule (prereg v1.3):** the waiter will start the screen and blinded count at **10 Dec 00:01 UTC** on the on-chain cohort, because the list is already complete.
+
+## Operational note, 11 Dec 2026 (~05:15 TH / 22:15 UTC 10 Dec): CoinGecko call cap raised 150k → 215k (Nat's decision)
+- **Why.** The pre-registered screen (§1.5, v1.2 A4) passed **32,918** of 100,020 sampled graduates at ≥ $250k (daily high × nominal 1B). The fine stage had been budgeted at ≤ 30,000 calls (≈ 6 per token for ~5k tokens).
+  - At 43,500/100,020 pools the ledger was at 149,311, with about 0.98 calls per pool (≈ 3.0 per fine-pulled token).
+  - The code's hard stop at 150,000 would have ended the fine stage about 43% of the way through.
+- **Change.** `config.CG_BUDGET` = 215,000. The shared key is 500k in total, and Trading has used about 125k. RPM stays ≤ 180 (code cap).
+  - No analysis rule changes: same cohort, sample, screen, peak definition, estimator and verdicts.
+  - Prereg §1.5 called 150k "hard". This note records the deviation from that budget line.
+- **How.** The running process can't take a new cap, and stopping it early was not permitted here. So it stops itself at 150k (one "STOP budget" line; partial blinded files are overwritten by the rerun). It then restarts automatically with `--cohort onchain`. Every cached daily, hourly and minute file is reused, so pools already done cost almost no calls.
+- **Projection.** About 205k calls in total (≈ 56k more for the remaining ~56.5k pools), leaving about 10k margin under 215k. ETA about 06:00–06:30 UTC 11 Dec.
