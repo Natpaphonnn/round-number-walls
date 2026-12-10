@@ -2,7 +2,7 @@
 
 **Do Solana tokens really peak just below $1M?** Traders put take-profits "just under the round number". We tested whether that wall exists, using every pump.fun token that graduated to PumpSwap in Aug–Oct 2026, with every rule fixed in a pre-registration before looking at any peak.
 
-> **{{RESULT_HEADLINE_SENTENCE}}**
+> **{{RESULT_HEADLINE_SENTENCE}}** {{RESULT_BOUND}}
 > Verdict (pre-registered wording): **{{RESULT_VERDICT}}**. Normalised wall ratio at $1M: **{{RESULT_W}}** (95% CI {{RESULT_CI}}), from {{RESULT_N_TOKENS}} tokens (about {{RESULT_N_PER_SIDE}} per side of $1M).
 
 **Live app:** {{RESULT_LIVE_URL}}
@@ -52,6 +52,7 @@ All raw responses are cached locally and never committed; only derived aggregate
 - [`prereg-v1.3`](../../tree/prereg-v1.3) (`{{RESULT_PREREG_V13}}`) lets the screen wait (until 10 Dec 12:00 UTC at the latest) for the complete on-chain list after a network outage.
 
 All three amendments were tagged before the screen started.
+- [`prereg-v1.4`](../../tree/prereg-v1.4) (`{{RESULT_PREREG_V14}}`), tagged after the blinded count but before any peak was opened, adds the full §9 robustness set, roundness tiers, a density test, two supply checks, a descriptive level scan and the CI bound line. It also records the 150k → 215k CoinGecko call-cap deviation.
 - The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
 
 ## Limitations

@@ -386,5 +386,56 @@ The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample 
 ### A6. Crash watcher for the enumeration (operational; no change to any rule)
 `scripts/onchain_watchdog.py` restarts `onchain_cohort.py` if it exits before all 92 day files exist. It waits until the RPC answers, resumes from saved day files, allows at most 5 restarts, and logs each restart in `notes/STATUS.md`.
 
+## Amendment v1.4 (11 Dec 2026; written after the blinded count started and before any peak, histogram or ratio on real data was opened)
+
+**What had been seen when this was written.** Only the split-free blinded counts that §8 allows:
+- Totals and exclusion counts, and symmetric-window counts per threshold. No below/above split, ratio or histogram.
+- From the blinded file written at the 150k budget stop (44,190 of 100,020 sampled pools processed), quoted verbatim:
+  - `n_fine_pulled` = 14,530;
+  - **`n_supply_flagged` = 9,911** (68% of fine-pulled tokens have on-chain supply ≠ 1B by more than 0.1%);
+  - **`n_capped` = 747**;
+  - `n_no_qualifying_minute` = 92; `n_under_620_sol` = 456; `n_eligible` = 13,979.
+- The screen stage logged 32,918 of 100,020 pools at ≥ $250k.
+- `data/derived/peaks_blind.parquet` has not been opened, and `scripts/build_results.py` has not been run.
+
+### A7. Everything pre-registered but not yet implemented, now in code (no rule changes)
+All of these are in `src/rnw/robustness.py` and `results.build`, tested on synthetic data in `tests/test_robustness.py`. Each is stored as `R["robustness"][name] = {W, ci, n_min_side}`, or `{error}` / `{not_run}`, at $1M.
+
+**§9 robustness runs:**
+- Peak = hourly high; peak = hourly close (eligibility re-evaluated with that peak).
+- Settled rule 7 d and 30 d.
+- Fit window ±0.45 and ±0.8.
+- Bin width 0.025 and 0.10.
+- Excluded window [−0.10, +0.10) and [−0.20, +0.15).
+- Polynomial order 2 and 4.
+- Drop supply-flagged tokens.
+- **Fee-band dummies:** the 9,820 SOL tier mapped to USD at SOL's p05–p95 at peak times among eligible tokens. It is reported as "not estimable" if fewer than 3 un-dummied bins remain on either side of $1M, because the counterfactual would then be a one-sided extrapolation. That guard is added here.
+- Screener-found tokens only; trade-sampling-only tokens.
+- Strict clean subsample.
+- Each cohort month.
+- The secondary DEX cohort is `not_run`.
+
+**§5.6 roundness tiers:** inverse-variance pooled ln W, using the bootstrap SE of ln W, for four tiers:
+- 10^k ($1M, $10M);
+- 5×10^k ($500k, $5M);
+- other round ($2M, $2.5M, $3M);
+- not round (the counted placebos).
+
+**§5.7 density test:** McCrary (2008) at ln $1M, with bin 0.05, bandwidth 0.30, local linear fit and a triangular kernel. It is reported as W = f(c−)/f(c+) with a 95% CI. The method was left open in §5.7 ("whichever installs"), and these parameters are fixed here.
+
+### A8. Named checks and a bound line (readings, not new tests)
+- **`check_nominal_1B_supply`:** W with market cap = price × 1,000,000,000 instead of on-chain supply. This addresses the 68% supply-flag rate.
+- **`check_drop_capped`:** W without the tokens whose minute search hit the 8-hour cap.
+- **Bound line:** every headline gets a second line read from the pre-registered CI: "The data rule out a wall larger than {CI upper:.2f}×." No new test or verdict.
+
+### A9. Descriptive level scan
+W and 95% CI at every 0.05 ln step, on a grid anchored at $1M, plus every round level. It runs from the first level whose fit window lies wholly above the data floor (floor × e^0.6) up to $12M, with B = max(500, B/4). It is stored as `R["level_scan"]` with `descriptive: true` and drawn as one curve. **No verdict attaches to it**, and it does not replace the placebo rank (§5.5).
+
+**Unchanged:** cohort, sample, screen, peak definition, estimator, primary test, family, verdict rules, attribution and presentation rules.
+
 ## Deviations after the tag
-Amendments v1.1, v1.2 and v1.3 above.
+- Amendments v1.1, v1.2, v1.3 and v1.4 above.
+- **CoinGecko call cap 150,000 → 215,000 (11 Dec 2026, about 05:15 TH; Nat's decision; operational).** §1.5 called the 150k total "hard".
+  - The screen passed 32,918 pools at ≥ $250k, against about 5k assumed when the fine-pull line (≤ 30,000 calls) was set. v1.2 A4 enlarged the cohort but did not rescale that line.
+  - The code's stop at 150,000 ended the first run partway through the fine stage (logged "STOP budget"). The run restarted with the cap at 215,000 and reused all cached data (24 extra calls).
+  - No analysis rule changed. RPM stayed ≤ 180. Details are in `notes/STATUS.md`.

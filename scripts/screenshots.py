@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from rnw import aggregates  # noqa: E402
 
 SHOTS = [("01_headline.png", "The $1M Wall"), ("02_placebos.png", "Placebo check"),
-         ("03_usd_vs_sol.png", "USD vs SOL"), ("04_near_wall.png", "Near a wall (live)")]
+         ("03_usd_vs_sol.png", "USD vs SOL"), ("04_near_wall.png", "Near a wall (live)"),
+         ("05_robustness.png", "Robustness")]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=str(ROOT / "docs" / "screenshots"))

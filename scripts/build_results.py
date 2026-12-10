@@ -38,7 +38,8 @@ meta = {"synthetic": False, "cohort": {
     "n_pools": int(len(peaks)), "snapshot_utc": f"{snap:%d %b %Y %H:%M} UTC", "coverage_text": cov_text,
     "cg_calls": sum(1 for _ in open(config.META / "cg_call_ledger.jsonl")),
     "exclusions": {k: v for k, v in counts.items() if k.startswith("n_")}}}
-res = results.build(x_usd, x_sol, sol, d.creation_day.to_numpy(), meta, B=a.B)
+res = results.build(x_usd, x_sol, sol, d.creation_day.to_numpy(), meta, B=a.B,
+                    tokens=fp, B_robust=a.B, B_scan=max(500, a.B // 4))   # prereg v1.4: §9, §5.6, §5.7, checks, scan
 res["built_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 f = results.save(res, results.RESULTS_DIR)
 print(f"wrote {f}")

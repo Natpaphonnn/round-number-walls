@@ -9,13 +9,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, estimator as est, headline as hl
+from . import config, estimator as est, headline as hl, robustness as rb
 
 from .aggregates import RESULTS_DIR, SYNTH_DIR  # noqa: E402
 CHART1_RANGE = (300_000.0, 3_000_000.0)
 
 
-def git_tag_hashes(tags=("prereg-v1", "prereg-v1.1", "prereg-v1.2", "prereg-v1.3")) -> dict:
+def git_tag_hashes(tags=("prereg-v1", "prereg-v1.1", "prereg-v1.2", "prereg-v1.3", "prereg-v1.4")) -> dict:
     out = {}
     for t in tags:
         r = subprocess.run(["git", "rev-list", "-n", "1", t], capture_output=True, text=True, cwd=config.ROOT)
@@ -84,8 +84,11 @@ def chart1_bins(x, lnT=np.log(est.PRIMARY_T), bw=0.05, rng=CHART1_RANGE):
     return {"edges_usd": np.exp(edges).tolist(), "obs": obs.tolist()}
 
 
-def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=None, seed=est.SEED) -> dict:
-    """x_usd/x_sol: ln peak market cap per eligible token; sol_at_peak: SOLUSD at the peak hour."""
+def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=None, seed=est.SEED,
+          tokens=None, B_robust=None, B_scan=None) -> dict:
+    """x_usd/x_sol: ln peak market cap per eligible token; sol_at_peak: SOLUSD at the peak hour.
+    tokens: the fine-pulled token table (peak_record columns) for §9 robustness, §5.6 tiers, §5.7 density test,
+    named supply checks and the descriptive level scan (prereg v1.4)."""
     B_placebo = B_placebo or B
     x_usd, x_sol, sol_at_peak, clusters = map(np.asarray, (x_usd, x_sol, sol_at_peak, clusters))
     prim, prim_fit = threshold_result(x_usd, clusters, est.PRIMARY_T, B, seed, keep_curve=True)
@@ -149,6 +152,17 @@ def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=Non
     h = hl.make_headline(lead["verdict"], lead["W"], tuple(lead["ci"]), lead["n_min_side"], attr,
                          pooled=pooled is not None)
     spread = float(np.quantile(sol_at_peak, 0.9) / np.quantile(sol_at_peak, 0.1))
+    robust, scan = None, None
+    if tokens is not None:
+        robust = rb.robustness(tokens, B_robust or B, seed)
+        levels = {est.PRIMARY_T: prim} | {f["T"]: f for f in fam.values() if "W" in f}
+        for T in (2_000_000.0, 2_500_000.0, 3_000_000.0):
+            r = rb._run(x_usd, clusters, T, B_robust or B, seed)
+            if "W" in r:
+                levels[T] = r
+        for g, r in rb.tiers(levels, plc).items():
+            robust[f"tier_{g}"] = r
+        scan = rb.level_scan(x_usd, clusters, floor, B_scan or max(200, (B_robust or B) // 4), seed)
     out = {
         "synthetic": bool(meta.get("synthetic", False)),
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -157,6 +171,7 @@ def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=Non
         "primary": prim, "pooled": pooled, "lead": "pooled" if pooled else "primary", "family": [fam[T] for T in est.FAMILY_T], "placebos": plc,
         "sol": {"secondary_10k": sol, "fee_14740": fee, "clean": clean, "attribution": attr,
                 "solusd_p90_over_p10": spread},
+        "robustness": robust, "level_scan": scan,
         "headline": h.__dict__, "chart1": chart1_bins(x_usd),
         "endpoints": {
             "chart1": "GET /onchain/networks/solana/pools/{pool}/ohlcv/{day|hour|minute} (CoinGecko) · Solana RPC getTokenSupply",

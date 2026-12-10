@@ -15,6 +15,7 @@ class Headline:
     kicker: str       # one line above the number
     sentence: str     # the finding, one sentence
     chart_title: str  # Chart 1 title (states the finding)
+    bound: str = ""   # second line, read from the CI upper bound (prereg v1.4)
 
 
 def _fmt(w: float) -> str:
@@ -36,6 +37,14 @@ def attribution(usd_wall: bool, sol_wall: bool, clean_runs: bool) -> str:
 
 def make_headline(verdict: str, W: float, ci: tuple[float, float], n_per_side: int,
                   attribution_outcome: str | None = None, pooled: bool = False) -> Headline:
+    """Mechanical headline + the v1.4 bound line ("The data rule out a wall larger than {hi:.2f}×.")."""
+    from dataclasses import replace
+    h = _make_headline(verdict, W, ci, n_per_side, attribution_outcome, pooled)
+    return replace(h, bound=f"The data rule out a wall larger than {ci[1]:.2f}×.")
+
+
+def _make_headline(verdict: str, W: float, ci: tuple[float, float], n_per_side: int,
+                   attribution_outcome: str | None = None, pooled: bool = False) -> Headline:
     if verdict not in VERDICTS:
         raise ValueError(f"unknown verdict {verdict!r}")
     if attribution_outcome not in ATTRIBUTIONS:

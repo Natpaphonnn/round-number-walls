@@ -2,7 +2,7 @@
 Fill the `{{RESULT_x}}` slots from `results/aggregates.json` / the rendered README. Attach `docs/screenshots/01_headline.png` to post 1 and `02_placebos.png` to post 3. Keep each post ≤ 280 characters after filling.
 
 **1/5**
-Do Solana memecoins really stall just below $1M?
+Do Solana memecoins really peak just below $1M?
 
 I checked every pump.fun → PumpSwap graduate from Aug–Oct 2026 ({{RESULT_N_TOKENS}} tokens).
 

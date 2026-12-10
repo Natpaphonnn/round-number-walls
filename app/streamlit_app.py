@@ -20,7 +20,7 @@ GREY = "#A8A29E"
 INK = "#1C1917"
 REPO = "https://github.com/Natpaphonnn/round-number-walls"
 ATTRIB = "Data by [CoinGecko API](https://www.coingecko.com/en/api)"
-PAGES = ["The $1M Wall", "Placebo check", "USD vs SOL", "Pass-through rates", "Near a wall (live)",
+PAGES = ["The $1M Wall", "Placebo check", "USD vs SOL", "Pass-through rates", "Robustness", "Near a wall (live)",
          "Check a token", "Method & limitations"]
 
 st.set_page_config(page_title="The $1M Wall", page_icon="🧱", layout="centered")
@@ -119,6 +119,58 @@ def forest_chart():
             ).properties(height=30 * len(df))
 
 
+def scan_chart():
+    pts = [p for p in R["level_scan"]["points"] if "W" in p]
+    df = pd.DataFrame([{"level": p["T"], "W": p["W"], "lo": p["ci"][0], "hi": p["ci"][1],
+                        "kind": "$1M" if abs(p["T"] - 1e6) < 1 else ("round level" if p["round"] else "other level")}
+                       for p in pts])
+    x = alt.X("level:Q", scale=alt.Scale(type="log"), axis=alt.Axis(format="$~s", title="Level (log scale)"))
+    band = alt.Chart(df).mark_area(color=INK, opacity=0.12).encode(x=x, y=alt.Y("lo:Q", title="W (95% CI)",
+                                                                           scale=alt.Scale(zero=False)), y2="hi:Q")
+    line = alt.Chart(df).mark_line(color=INK, strokeWidth=1.5).encode(x=x, y="W:Q")
+    color = alt.Color("kind:N", scale=alt.Scale(domain=["$1M", "round level", "other level"], range=[ACCENT, INK, GREY]),
+                      legend=alt.Legend(orient="bottom", title=None))
+    pts_ = alt.Chart(df[df.kind != "other level"]).mark_point(filled=True, size=60).encode(
+        x=x, y="W:Q", color=color, tooltip=["level", "W", "lo", "hi"])
+    one = alt.Chart(pd.DataFrame({"y": [1.0]})).mark_rule(color=GREY, strokeDash=[2, 2]).encode(y="y:Q")
+    return (one + band + line + pts_).properties(height=260)
+
+
+ROBUST_LABELS = {
+    "peak_hourly_high": "Peak = hourly high", "peak_hourly_close": "Peak = hourly close",
+    "settled_7d": "Settled rule 7 days", "settled_30d": "Settled rule 30 days",
+    "fit_window_pm0.45": "Fit window ±0.45", "fit_window_pm0.8": "Fit window ±0.8",
+    "bin_width_0.025": "Bin width 0.025", "bin_width_0.1": "Bin width 0.10",
+    "excluded_window_-0.10_+0.10": "Excluded window [−0.10, +0.10)", "excluded_window_-0.20_+0.15": "Excluded window [−0.20, +0.15)",
+    "poly_order_2": "Polynomial order 2", "poly_order_4": "Polynomial order 4",
+    "drop_supply_flagged": "Drop supply-flagged tokens", "fee_band_dummies": "Fee-band dummies (9,820 SOL)",
+    "megafilter_found_only": "Screener-found tokens only", "trades_only": "Trade-sampling-only tokens",
+    "strict_clean_subsample": "Strict clean subsample (SOL far from $100)",
+    "secondary_dex_cohort": "Secondary DEX cohort",
+    "check_nominal_1B_supply": "Check: nominal 1B supply", "check_drop_capped": "Check: drop capped tokens",
+    "density_test_mccrary": "Density test (McCrary) at $1M",
+    "tier_10^k": "Tier: 10^k levels", "tier_5x10^k": "Tier: 5×10^k levels", "tier_other_round": "Tier: other round (2, 2.5, 3)",
+    "tier_not_round": "Tier: not round (placebos)"}
+
+
+def page_robust():
+    synth_banner()
+    st.header("Robustness")
+    st.write("Every pre-registered robustness run (prereg §9), the roundness tiers (§5.6), the density test (§5.7) and "
+             "two supply checks, all at $1M unless noted. None of them changes the headline verdict.")
+    rob = R.get("robustness") or {}
+    rows = [{"run": ROBUST_LABELS.get(k, k.replace("month_", "Cohort month ")),
+             "W": round(r["W"], 2) if "W" in r else None,
+             "95% CI": f"{r['ci'][0]:.2f}–{r['ci'][1]:.2f}" if "ci" in r else "",
+             "tokens/side": r.get("n_min_side"),
+             "note": r.get("not_run") or r.get("error") or ""} for k, r in rob.items()]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.caption("W = 1 means no wall. Tiers pool ln W across levels (inverse-variance). The density test compares "
+               "the density just below and just above $1M (local linear, bandwidth 0.30).")
+    endpoint("chart1")
+    bottom_strip()
+
+
 # ---------------- pages ----------------
 def page_home():
     H = R["headline"]
@@ -130,6 +182,8 @@ def page_home():
     st.markdown(f'<div class="big">{LEAD["W"]:.2f}×</div><div class="ci">normalised wall ratio {where} · 95% CI '
                 f'{LEAD["ci"][0]:.2f}–{LEAD["ci"][1]:.2f} · verdict: <b>{LEAD["verdict"]}</b></div>', unsafe_allow_html=True)
     st.markdown(f"#### {H['sentence']}")
+    if H.get("bound"):
+        st.markdown(f"**{H['bound']}**")
     if LEAD is not P:
         st.caption("Fewer than 200 tokens per side at $1M, so the pre-registered lead is the pooled estimate; "
                    "$1M and the other round levels are shown below.")
@@ -151,6 +205,11 @@ def page_placebos():
     endpoint("placebos")
     fam = pd.DataFrame([{"level": money(f["T"]), "W": round(f["W"], 2) if "W" in f else None, "CI": f"{f['ci'][0]:.2f}–{f['ci'][1]:.2f}" if "ci" in f else "",
                          "p (Holm)": round(f["p_holm"], 3) if "p_holm" in f else None, "verdict": f.get("verdict", f.get("error", ""))} for f in R["family"]])
+    if R.get("level_scan"):
+        st.subheader("Every level from the data floor to $12M (descriptive)")
+        st.altair_chart(scan_chart(), use_container_width=True)
+        st.caption("W and 95% CI at every 0.05 log step, plus each round level. Descriptive only: no verdict "
+                   "attaches to this curve (prereg v1.4).")
     st.subheader("Other round levels (Holm-adjusted family)")
     st.dataframe(fam, hide_index=True, use_container_width=True)
     bottom_strip()
@@ -296,7 +355,10 @@ def page_method():
     st.header("Method & limitations")
     st.markdown(f"""
 **Pre-registered** before any peak was looked at: [`prereg-v1`]({REPO}/tree/prereg-v1) and amendments
-[`prereg-v1.1`]({REPO}/tree/prereg-v1.1) and [`prereg-v1.2`]({REPO}/tree/prereg-v1.2) (`notes/prereg.md`).
+[`prereg-v1.1`]({REPO}/tree/prereg-v1.1), [`prereg-v1.2`]({REPO}/tree/prereg-v1.2),
+[`prereg-v1.3`]({REPO}/tree/prereg-v1.3) and [`prereg-v1.4`]({REPO}/tree/prereg-v1.4) (`notes/prereg.md`).
+v1.4 was tagged after the blinded count (split-free counts only) and before any peak was opened; it also records
+the one budget deviation (CoinGecko call cap 150k → 215k).
 
 **Cohort.** Every pump.fun → PumpSwap graduation between 1 Aug and 31 Oct 2026, read from the pump.fun `migrate` and
 `migrate_v2` instructions on Solana; a deterministic hash subsample of about 100k is priced (CoinGecko call budget). CoinGecko's pool screener (megafilter) returned none of 79 graduates in a probe, so it is
@@ -323,5 +385,5 @@ resamples of tokens clustered by launch day. Checks: 16 placebo levels, $500k/$5
 page = st.sidebar.radio("Page", PAGES, key="page")
 st.sidebar.markdown(f"[Code & pre-registration]({REPO})")
 {"The $1M Wall": page_home, "Placebo check": page_placebos, "USD vs SOL": page_sol,
- "Pass-through rates": page_pass, "Near a wall (live)": page_live, "Check a token": page_check,
+ "Pass-through rates": page_pass, "Robustness": page_robust, "Near a wall (live)": page_live, "Check a token": page_check,
  "Method & limitations": page_method}[page]()

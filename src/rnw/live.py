@@ -2,6 +2,9 @@
 the caller; any failure returns None so the app can fall back to static results."""
 from __future__ import annotations
 
+import threading
+from datetime import datetime, timezone
+
 import requests
 
 BASE = "https://pro-api.coingecko.com/api/v3"
@@ -9,6 +12,26 @@ WALLS = {"$500k": 500_000.0, "$1M": 1_000_000.0, "$5M": 5_000_000.0, "$10M": 10_
 NEAR = 0.10              # within 10% below a wall
 MAX_ROWS_PER_WALL = 20   # one megafilter page per wall
 PUBLIC_RPC = "https://api.mainnet-beta.solana.com"
+DAILY_CAP = 2_000        # outbound live calls (CoinGecko + RPC) per UTC day, process-wide (prereg v1.4 ops)
+
+_lock = threading.Lock()
+_usage = {"day": None, "n": 0}
+
+
+def _take(n: int = 1, now: datetime | None = None) -> bool:
+    """Reserve n live calls from today's process-wide budget; False once the daily cap would be exceeded."""
+    day = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
+    with _lock:
+        if _usage["day"] != day:
+            _usage["day"], _usage["n"] = day, 0
+        if _usage["n"] + n > DAILY_CAP:
+            return False
+        _usage["n"] += n
+        return True
+
+
+def calls_today() -> int:
+    return _usage["n"] if _usage["day"] == datetime.now(timezone.utc).strftime("%Y-%m-%d") else 0
 
 
 def get_key(secrets=None, environ=None) -> str | None:
@@ -27,6 +50,8 @@ def get_key(secrets=None, environ=None) -> str | None:
 
 
 def _get(key, path, params, timeout=15):
+    if not _take():
+        return None                       # daily cap reached: callers fall back to static results
     r = requests.get(BASE + path, params=params, headers={"x-cg-pro-api-key": key}, timeout=timeout)
     if r.status_code != 200:
         return None
@@ -59,6 +84,8 @@ def near_wall(key: str) -> list[dict] | None:
 
 
 def token_supply_rpc(mint: str, rpc_url: str = PUBLIC_RPC) -> float | None:
+    if not _take():
+        return None
     try:
         r = requests.post(rpc_url, json={"jsonrpc": "2.0", "id": 1, "method": "getTokenSupply", "params": [mint]},
                           timeout=15).json()

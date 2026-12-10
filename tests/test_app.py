@@ -9,7 +9,7 @@ from rnw import live  # noqa: E402
 
 from pathlib import Path
 APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
-PAGES = ["The $1M Wall", "Placebo check", "USD vs SOL", "Pass-through rates", "Near a wall (live)",
+PAGES = ["The $1M Wall", "Placebo check", "USD vs SOL", "Pass-through rates", "Robustness", "Near a wall (live)",
          "Check a token", "Method & limitations"]
 
 
@@ -91,3 +91,17 @@ def test_app_modules_import_without_analysis_stack():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     assert subprocess.run([sys.executable, "-c", code], cwd=root).returncode == 0
+
+
+def test_live_daily_cap(monkeypatch):
+    from datetime import datetime, timezone
+    monkeypatch.setattr(live, "_usage", {"day": None, "n": 0})
+    d1 = datetime(2026, 12, 15, 10, tzinfo=timezone.utc)
+    assert all(live._take(1, d1) for _ in range(live.DAILY_CAP))
+    assert live._take(1, d1) is False                       # cap reached
+    assert live._take(1, datetime(2026, 12, 16, 0, 1, tzinfo=timezone.utc))   # resets next UTC day
+
+    calls = []
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(live, "_usage", {"day": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "n": live.DAILY_CAP})
+    assert live.near_wall("k") is None and calls == []      # no request once capped -> static fallback

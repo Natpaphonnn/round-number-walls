@@ -27,6 +27,7 @@ def values(R: dict, live_url: str | None = None) -> dict:
     cov = c.get("coverage_text")
     v = {
         "HEADLINE_SENTENCE": R["headline"]["sentence"],
+        "BOUND": R["headline"].get("bound"),
         "VERDICT": lead.get("verdict") + (" (pooled estimate, pre-registered low-n lead)" if lead is not P else ""),
         "W": f"{P['W']:.2f}", "CI": _ci(P),
         "N_TOKENS": f"{c['n_eligible']:,}" if "n_eligible" in c else None,
@@ -40,7 +41,7 @@ def values(R: dict, live_url: str | None = None) -> dict:
         "COHORT_SOURCE": c.get("source"),
         "SNAPSHOT": c.get("snapshot_utc"),
         "CALLS": f"{c['cg_calls']:,}" if c.get("cg_calls") else None,
-        "PREREG_V1": tags.get("prereg-v1"), "PREREG_V11": tags.get("prereg-v1.1"), "PREREG_V12": tags.get("prereg-v1.2"), "PREREG_V13": tags.get("prereg-v1.3"),
+        "PREREG_V1": tags.get("prereg-v1"), "PREREG_V11": tags.get("prereg-v1.1"), "PREREG_V12": tags.get("prereg-v1.2"), "PREREG_V13": tags.get("prereg-v1.3"), "PREREG_V14": tags.get("prereg-v1.4"),
         "LIVE_URL": live_url,
     }
     return {k: x for k, x in v.items() if x not in (None, "")}

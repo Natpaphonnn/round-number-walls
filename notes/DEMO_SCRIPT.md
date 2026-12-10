@@ -4,7 +4,7 @@ Based on FABLE R2 A3 (name, pitch, editorial look, "Is a Myth" title if null) an
 
 | Time | Screen | Say (roughly) |
 |---|---|---|
-| 0:00–0:15 | App home, top | "Every memecoin trader knows the folklore: tokens stall just below a million dollars. Is that wall real? I tested it on every pump.fun token that graduated to PumpSwap in August to October 2026." |
+| 0:00–0:15 | App home, top | "Every memecoin trader knows the folklore: tokens peak just below a million dollars. Is that wall real? I tested it on every pump.fun token that graduated to PumpSwap in August to October 2026." |
 | 0:15–0:40 | The big number + headline sentence | "{{RESULT_HEADLINE_SENTENCE}} That number is the *normalised* wall ratio: 1 means no wall. It is not the raw ratio. Market caps fall steeply, so even with no wall you'd see about 20% more tokens just below any level than just above it." |
 | 0:40–1:10 | Chart 1: hover the bars, the curve, the shaded excess | "Grey bars: where each token's all-time high landed, in 5% bins, from $300k to $3M. The black line is a smooth curve fitted *away* from $1M, with its bootstrap band. {{RESULT_CHART1_SENTENCE}}" (wall: "The orange is the pile-up just under $1M." / myth: "The bars just follow the curve through $1M.") |
 | 1:10–1:35 | Placebo check (Chart 2) | "Any method can find a bump somewhere, so I ran the same estimator at {{RESULT_N_PLACEBOS}} ordinary levels. $1M ranks #{{RESULT_ZRANK}}." |

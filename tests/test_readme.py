@@ -19,6 +19,10 @@ def test_synthetic_render_fills_everything_but_live_url_and_run_facts():
     R, _ = aggregates.load(prefer_real=False)
     text = readme.render((ROOT / "README.template.md").read_text(), readme.values(R, "https://example.streamlit.app"))
     left = set(readme.remaining(text))
+    import subprocess
+    for t, ph in (("prereg-v1.4", "{{RESULT_PREREG_V14}}"),):      # tag created by Nat after review
+        if subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{t}"], cwd=ROOT).returncode != 0:
+            left.discard(ph)
     # these come from the real run (blinded_counts.json / ledger) and are absent from synthetic aggregates
     assert left <= {"{{RESULT_COVERAGE}}", "{{RESULT_CALLS}}", "{{RESULT_SNAPSHOT}}", "{{RESULT_COHORT_SOURCE}}"}, left
 

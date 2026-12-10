@@ -8,6 +8,7 @@ font = "serif"
 
 [client]
 toolbarMode = "viewer"
+showErrorDetails = "none"
 
 [server]
 headless = true
