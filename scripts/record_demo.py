@@ -21,6 +21,7 @@ OUT = ROOT / "notes" / "release_assets"
 W, H = 1280, 800
 FONT = "/System/Library/Fonts/Helvetica.ttc"
 LEAD_IN, GAP = 1.0, 0.2
+SIDE_SCENES, SIDE_W, SIDE_Y = 2, 290, 270   # hero-chart scenes: caption in the empty lower sidebar, off the chart
 
 # (seconds, screen, voiceover line). Reviewed numbers only (FABLE results review Q2/Q3).
 SCENES = [
@@ -69,20 +70,37 @@ def scene_times():
 def captions():
     """Split each scene's line into ≤ 2-line chunks, timed in proportion to their length."""
     caps = []
-    for a, b, _, line in scene_times():
+    for k, (a, b, _, line) in enumerate(scene_times()):
         chunks = textwrap.wrap(line, 84, break_long_words=False)
         chunks = [" ".join(chunks[i:i + 2]) for i in range(0, len(chunks), 2)]
         a2 = a + LEAD_IN if a > 0 else a          # page changes at scene starts: caption waits for the new page
         total, t = sum(len(c) for c in chunks), a2
         for c in chunks:
             d = (b - a2) * len(c) / total
-            caps.append((t, t + d - GAP, c))      # small gap: never two captions on screen at once
+            caps.append((t, t + d - GAP, c, k < SIDE_SCENES))      # small gap: never two captions at once
             t += d
     return caps
 
 
-def caption_png(text, path):
+def caption_png(text, path, side=False):
     from PIL import Image, ImageDraw, ImageFont
+    if side:                                    # narrow left-aligned box over the empty lower sidebar
+        font = ImageFont.truetype(FONT, 21)
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        lines, cur = [], ""
+        for word in text.split():
+            if cur and d.textlength(cur + " " + word, font=font) > SIDE_W - 32:
+                lines.append(cur); cur = word
+            else:
+                cur = (cur + " " + word).strip()
+        lines.append(cur)
+        lh = 28
+        d.rounded_rectangle([10, SIDE_Y, 10 + SIDE_W, SIDE_Y + lh * len(lines) + 24], radius=10, fill=(20, 20, 20, 210))
+        for i, line in enumerate(lines):
+            d.text((26, SIDE_Y + 12 + i * lh), line, font=font, fill=(255, 255, 255, 255))
+        img.save(path)
+        return
     font = ImageFont.truetype(FONT, 26)
     lines = textwrap.wrap(text, 84, break_long_words=False)
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -254,9 +272,9 @@ def main():
                        check=True)
     caps = captions()
     inputs, chain, last = ["-i", str(silent)], [], "0:v"
-    for i, (s, e, text) in enumerate(caps, start=1):
+    for i, (s, e, text, side) in enumerate(caps, start=1):
         png = work / f"cap_{i:02d}.png"
-        caption_png(text, png)
+        caption_png(text, png, side)
         inputs += ["-i", str(png)]
         chain.append(f"[{last}][{i}:v]overlay=0:0:enable='between(t,{s:.2f},{e:.2f})'[v{i}]")
         last = f"v{i}"

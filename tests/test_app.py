@@ -68,6 +68,10 @@ def test_level_picker_readout():
         assert not at.exception
         t = text(at)
         assert f"{display.bump_word(r)}</b> at {display.money(r['T'])}" in t and f"{r['W']:.2f}×" in t
+        assert "just under than the trend" not in t        # clause shown for $1M only
+    assert R["primary"]["T"] not in (levels[0]["T"], levels[-1]["T"])
+    at.select_slider(key="level_pick").set_value(R["primary"]["T"]).run()
+    assert f"about {R['primary']['b']:.0f} more just under than the trend predicts." in text(at)
 
 
 def test_live_teaser_navigates():
@@ -81,12 +85,13 @@ def test_live_page_falls_back_without_key():
     t = text(at)
     pt = aggregates.load()[0]["primary"]["pass_through"]
     assert "Live list is off right now" in t and f"{pt['rate']:.1%}" in t and "Endpoint when on:" in t
+    assert "where any token goes next" in t and "where this token goes next" not in t
     assert "not a forecast, not advice" in t
 
 
 def test_check_token_falls_back_without_key():
     at = run("Check a token", mint="So11111111111111111111111111111111111111112")
-    assert "Live lookup is off right now" in text(at)
+    assert "Live lookup is off right now" in text(at) and "where this token goes next" in text(at)
 
 
 def test_live_page_with_key_uses_live_rows(monkeypatch):
@@ -94,6 +99,7 @@ def test_live_page_with_key_uses_live_rows(monkeypatch):
         {"wall": "$1M", "token": "TEST", "pool": "P", "fdv_usd": 950_000.0, "gap_to_wall_pct": 5.3, "vol_24h_usd": 1e5}])
     at = run("Near a wall (live)", secrets={"COINGECKO_API_KEY": "test-not-a-real-key"})
     assert len(at.dataframe) == 1 and "Live list is off right now" not in text(at)
+    assert "where any token goes next" in text(at)
 
 
 def test_get_key_fallbacks():

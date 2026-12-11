@@ -31,6 +31,7 @@ PAPER = "#FBFAF7"
 REPO = "https://github.com/Natpaphonnn/round-number-walls"
 PAGES = ["The $1M Wall", "Near a wall (live)", "Check a token", "Every test", "Method & limits"]
 BASE_RATE_CAVEAT = "This describes past all-time highs. It says nothing about where this token goes next."
+LIVE_CAVEAT = "This describes past all-time highs. It says nothing about where any token goes next."
 
 st.set_page_config(page_title="The $1M Wall", page_icon="🧱", layout="centered")
 st.markdown(f"""<style>
@@ -293,12 +294,13 @@ def page_home():
     show(levels_chart(T))
     r = by_T[T]
     word = display.bump_word(r)
-    more = f"about {abs(r['b']):.0f} {'more' if r['b'] >= 0 else 'fewer'} just under than the trend predicts"
+    more = (f"; about {abs(r['b']):.0f} {'more' if r['b'] >= 0 else 'fewer'} just under than the trend predicts"
+            if r["kind"] == "$1M" else "")
     note = " Fewer than 100 tokens per side, so this level is not ranked." if r["kind"] == "placebo" and not r.get("counted") else ""
     kind = {"$1M": "the pre-registered level", "round": "a round level", "placebo": "an ordinary (placebo) level"}[r["kind"]]
     st.markdown(f'<div class="readout"><b class="w">{word}</b> at {money(T)}, {kind}: {r["W"]:.2f}× '
                 f'(95% CI {r["ci"][0]:.2f}–{r["ci"][1]:.2f}). {r["n_below"]:,} tokens peaked in the 10% just under, '
-                f'{r["n_above"]:,} just over; {more}.{note}</div>', unsafe_allow_html=True)
+                f'{r["n_above"]:,} just over{more}.{note}</div>', unsafe_allow_html=True)
     e = R["chart1"]["edges_usd"]
     st.markdown(f'<div class="cap">The marker on the chart above moves to the level you pick when it lies between '
                 f'{money(e[0])} and {money(e[-1])}. The trend line and shading there always belong to {money(T1)}.</div>',
@@ -480,7 +482,7 @@ def page_live():
     rows = _near_wall_cached(key) if key else None
     if not rows:
         card("Live list is off right now",
-             f"No live CoinGecko data is connected to this copy of the app. {static_rate_text()} {BASE_RATE_CAVEAT}",
+             f"No live CoinGecko data is connected to this copy of the app. {static_rate_text()} {LIVE_CAVEAT}",
              f'<div class="endpoint" style="margin-top:.5rem">Endpoint when on: {R["endpoints"]["live"]}</div>')
         bottom_strip()
         return
@@ -492,7 +494,7 @@ def page_live():
                  column_config={"fdv_usd": st.column_config.NumberColumn("market cap (USD)", format="$%.0f"),
                                 "gap_to_wall_pct": st.column_config.NumberColumn("gap to wall", format="%.1f%%")})
     st.markdown('<div class="cap">PumpSwap tokens whose market cap (price × total supply) is within 10% below a wall; '
-                f'top 20 per wall by 24h volume; refreshed at most every 5 minutes. {BASE_RATE_CAVEAT}</div>',
+                f'top 20 per wall by 24h volume; refreshed at most every 5 minutes. {LIVE_CAVEAT}</div>',
                 unsafe_allow_html=True)
     endpoint("live")
     bottom_strip()
