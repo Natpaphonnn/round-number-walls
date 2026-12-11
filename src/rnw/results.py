@@ -150,19 +150,36 @@ def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=Non
     else:
         lead = prim
     h = hl.make_headline(lead["verdict"], lead["W"], tuple(lead["ci"]), lead["n_min_side"], attr,
-                         pooled=pooled is not None)
+                         pooled=pooled is not None, where="the pooled levels ($500k, $1M, $5M, $10M)" if pooled else "$1M")
     spread = float(np.quantile(sol_at_peak, 0.9) / np.quantile(sol_at_peak, 0.1))
-    robust, scan = None, None
+    robust, scan, rsum, checks, supply = None, None, None, None, None
     if tokens is not None:
+        assert int(rb.eligible_mask(tokens).sum()) == len(x_usd), "token table and x_usd disagree on eligibility"
         robust = rb.robustness(tokens, B_robust or B, seed)
-        levels = {est.PRIMARY_T: prim} | {f["T"]: f for f in fam.values() if "W" in f}
+        # A10: verdict word under each named check; its z is ranked against the primary's counted placebos
+        checks = {}
+        for name in rb.CHECKS:
+            r = robust.get(name, {})
+            if "W" in r:
+                rank = 1 + sum(z > r["z"] for z in zs)
+                r["z_rank"] = rank
+                r["verdict"] = est.verdict(r["W"], tuple(r["ci"]), r["n_min_side"], rank)
+                checks[name] = {"verdict": r["verdict"], "differs_from_primary": r["verdict"] != prim["verdict"]}
+        # A10: fixed closing sentence (runs at $1M only: tiers and the density ratio are other quantities)
+        runs = [r for k, r in robust.items() if not k.startswith("tier_") and k != "density_test_mccrary"
+                and "W" in r and not r.get("too_few_tokens")]
+        k_in = sum(r["ci"][0] <= prim["W"] <= r["ci"][1] for r in runs)
+        rsum = {"k": int(k_in), "m": len(runs),
+                "sentence": f"{k_in} of {len(runs)} estimable runs have a CI containing the primary W."}
+        supply = rb.supply_distribution(tokens)
+        levels = {est.PRIMARY_T: prim} | {f["T"]: f for f in fam.values() if "W" in f}   # tiers() applies the guard
         for T in (2_000_000.0, 2_500_000.0, 3_000_000.0):
             r = rb._run(x_usd, clusters, T, B_robust or B, seed)
             if "W" in r:
                 levels[T] = r
         for g, r in rb.tiers(levels, plc).items():
             robust[f"tier_{g}"] = r
-        scan = rb.level_scan(x_usd, clusters, floor, B_scan or max(200, (B_robust or B) // 4), seed)
+        scan = rb.level_scan(x_usd, clusters, floor, B_scan or max(500, (B_robust or B) // 4), seed)
     out = {
         "synthetic": bool(meta.get("synthetic", False)),
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -171,7 +188,8 @@ def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=Non
         "primary": prim, "pooled": pooled, "lead": "pooled" if pooled else "primary", "family": [fam[T] for T in est.FAMILY_T], "placebos": plc,
         "sol": {"secondary_10k": sol, "fee_14740": fee, "clean": clean, "attribution": attr,
                 "solusd_p90_over_p10": spread},
-        "robustness": robust, "level_scan": scan,
+        "robustness": robust, "robustness_summary": rsum, "checks": checks, "supply_flagged_distribution": supply,
+        "level_scan": scan,
         "headline": h.__dict__, "chart1": chart1_bins(x_usd),
         "endpoints": {
             "chart1": "GET /onchain/networks/solana/pools/{pool}/ohlcv/{day|hour|minute} (CoinGecko) · Solana RPC getTokenSupply",

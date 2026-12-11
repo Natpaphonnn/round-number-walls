@@ -11,6 +11,11 @@ from . import estimator as est
 NOMINAL_SUPPLY = 1e9
 DENSITY_BIN, DENSITY_H = 0.05, 0.30          # §5.7 density test: McCrary (2008) with fixed bin and bandwidth
 SCAN_STEP, SCAN_TOP = 0.05, 12_000_000.0
+MIN_BINS_PER_SIDE = 3        # v1.4 guard: un-dummied bins needed on each side of a level
+TOO_FEW_TOKENS = 100         # §5.5 rule: rows with fewer tokens per side are shown as "too few tokens"
+FEE_SOL = 9_820
+FEE_BAND_SOLUSD = (73.65, 120.62)   # §7: Aug-Oct 2026 hourly SOLUSD p05-p95 -> $723k-$1.18M
+CHECKS = ("check_nominal_1B_supply", "check_drop_capped")
 
 
 def _col(df, c, default=np.nan):
@@ -26,20 +31,42 @@ def eligible_mask(df, mcap_col="primary_mcap_usd", sol_col="primary_solusd", set
     return m.notna() & (m > 0) & _flag(df, settled_col) & (m / _col(df, sol_col) >= est.GRAD_FLOOR_SOL)
 
 
+def undummied_bins(T, spec=est.Spec()) -> tuple[int, int]:
+    """Un-dummied bins below and above level T under spec (design only, no data)."""
+    lnT = float(np.log(T))
+    edges = est.bin_edges(lnT, spec.half, spec.bw)
+    _, dum = est._design(edges, lnT, spec)
+    mid = 0.5 * (edges[:-1] + edges[1:])
+    return int((~dum & (mid < lnT)).sum()), int((~dum & (mid > lnT)).sum())
+
+
+def estimable(T, spec=est.Spec()) -> bool:
+    return min(undummied_bins(T, spec)) >= MIN_BINS_PER_SIDE
+
+
 def _run(x, clusters, T, B, seed, spec=est.Spec()):
+    """One W at level T. v1.4 guard: 'not estimable' if fewer than 3 un-dummied bins remain on either side."""
     from .results import threshold_result          # late import (results imports this module)
+    nl, nr = undummied_bins(T, spec)
+    base = {"T": T, "undummied_bins_below_above": [nl, nr]}
+    if min(nl, nr) < MIN_BINS_PER_SIDE:
+        return base | {"error": f"not estimable: {nl} un-dummied bins below and {nr} above "
+                                f"(need >= {MIN_BINS_PER_SIDE} each side)"}
     x, clusters = np.asarray(x, float), np.asarray(clusters)
     ok = np.isfinite(x)
     try:
         r, _ = threshold_result(x[ok], clusters[ok], T, B, seed, spec)
-        return {k: r[k] for k in ("W", "ci", "n_min_side", "p", "se_logW", "z", "n_below", "n_above")} | {"T": T}
+        out = {k: r[k] for k in ("W", "ci", "n_min_side", "p", "se_logW", "z", "n_below", "n_above")} | base
+        out["too_few_tokens"] = out["n_min_side"] < TOO_FEW_TOKENS
+        return out
     except Exception as e:                           # infeasible spec, too few bins, non-finite fit, ...
-        return {"T": T, "error": str(e)[:160]}
+        return base | {"error": str(e)[:160]}
 
 
 def mccrary(x, c, b=DENSITY_BIN, h=DENSITY_H):
-    """McCrary (2008) density discontinuity at c. Returns W = f(c-)/f(c+) (> 1 = bunching below), 95% CI,
-    theta = ln f(c+) - ln f(c-), its SE and the token counts within h on each side."""
+    """McCrary (2008) density discontinuity at c. Returns the density ratio f(c-)/f(c+) under key "W" (> 1 =
+    bunching below; not the headline W), 95% CI, theta = ln f(c+) - ln f(c-), its SE and the token counts within h
+    on each side. The SE assumes independent tokens (no clustering by creation day)."""
     x = np.asarray(x, float)
     x = x[np.isfinite(x)]
     n = len(x)
@@ -62,7 +89,9 @@ def mccrary(x, c, b=DENSITY_BIN, h=DENSITY_H):
     se = float(np.sqrt((1.0 / (n * h)) * (24.0 / 5.0) * (1.0 / fr + 1.0 / fl)))
     return {"W": float(np.exp(-theta)), "ci": [float(np.exp(-theta - 1.96 * se)), float(np.exp(-theta + 1.96 * se))],
             "n_min_side": int(min(cnt[:k].sum(), cnt[k:].sum())), "theta": float(theta), "se_theta": se,
-            "z": float(theta / se), "method": f"McCrary (2008), bin {b}, bandwidth {h}, local linear, triangular kernel"}
+            "z": float(theta / se), "too_few_tokens": int(min(cnt[:k].sum(), cnt[k:].sum())) < TOO_FEW_TOKENS,
+            "label": "density ratio; standard error assumes independent tokens",
+            "method": f"McCrary (2008), bin {b}, bandwidth {h}, local linear, triangular kernel"}
 
 
 def robustness(fp: pd.DataFrame, B: int, seed: int = est.SEED) -> dict:
@@ -95,26 +124,14 @@ def robustness(fp: pd.DataFrame, B: int, seed: int = est.SEED) -> dict:
     for order in (2, 4):
         add(f"poly_order_{order}", base, spec=est.Spec(order=order))
     add("drop_supply_flagged", base & ~_flag(fp, "supply_flag"))
-    # fee-band dummies: the 9,820 SOL tier mapped to USD over SOL's p05-p95 at peak times (eligible tokens)
-    s = sol[base]
-    if len(s):
-        band = (float(np.log(9_820 * np.nanquantile(s, 0.05))), float(np.log(9_820 * np.nanquantile(s, 0.95))))
-        spec_fb = est.Spec(extra_dummy_intervals=(band,))
-        lnT = np.log(T)
-        edges = est.bin_edges(lnT, spec_fb.half, spec_fb.bw)
-        _, dum = est._design(edges, lnT, spec_fb)
-        mid = 0.5 * (edges[:-1] + edges[1:])
-        n_left, n_right = int((~dum & (mid < lnT)).sum()), int((~dum & (mid > lnT)).sum())
-        if min(n_left, n_right) >= 3:
-            add("fee_band_dummies", base, spec=spec_fb)
-        else:   # the counterfactual would be a one-sided extrapolation
-            R["fee_band_dummies"] = {"error": f"not estimable: {n_left} un-dummied bins below and {n_right} above $1M "
-                                              f"(need >= 3 each side)"}
-        R["fee_band_dummies"] |= {"band_usd": [float(np.exp(band[0])), float(np.exp(band[1]))],
-                                  "undummied_bins_below_above": [n_left, n_right]}
+    # fee-band dummies: the 9,820 SOL tier mapped to USD at the §7 Aug-Oct hourly SOLUSD p05-p95 (fixed constants)
+    band = tuple(float(np.log(FEE_SOL * v)) for v in FEE_BAND_SOLUSD)
+    add("fee_band_dummies", base, spec=est.Spec(extra_dummy_intervals=(band,)))
+    R["fee_band_dummies"]["band_usd"] = [float(np.exp(band[0])), float(np.exp(band[1]))]
     mf, tr = _flag(fp, "found_by_megafilter"), _flag(fp, "found_by_trades")
     add("megafilter_found_only", base & mf)
     add("trades_only", base & tr & ~mf)
+    add("union_found", base & (tr | mf))          # v1.1 A2: the union-found subsample "is kept"
     lo_b, hi_b = est.STRICT_SOL_BOUNDS
     add("strict_clean_subsample", base & ((sol < lo_b) | (sol > hi_b)))
     month = pd.to_datetime(_col(fp, "pool_created_at", 0), unit="s", utc=True).dt.strftime("%Y-%m")
@@ -132,6 +149,19 @@ def robustness(fp: pd.DataFrame, B: int, seed: int = est.SEED) -> dict:
     return R
 
 
+def supply_distribution(fp: pd.DataFrame) -> dict:
+    """Descriptive (v1.4 A10): supply/1e9 among supply-flagged fine-pulled tokens. Supply only, no peaks."""
+    s = _col(fp, "supply").astype(float)[_flag(fp, "supply_flag")]
+    r = (s / NOMINAL_SUPPLY).dropna()
+    if not len(r):
+        return {"descriptive": True, "n_flagged": 0}
+    qs = (0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99)
+    return {"descriptive": True, "n_flagged": int(len(r)),
+            "quantiles": {f"p{int(q * 100):02d}": float(np.quantile(r, q)) for q in qs},
+            "share_above_1": float((r > 1).mean()), "share_below_1": float((r < 1).mean()),
+            "min": float(r.min()), "max": float(r.max())}
+
+
 def tiers(level_results: dict[float, dict], placebo_results: list[dict]) -> dict:
     """§5.6: inverse-variance pooled ln W by roundness tier (descriptive)."""
     def tier(T):
@@ -139,7 +169,8 @@ def tiers(level_results: dict[float, dict], placebo_results: list[dict]) -> dict
         return "10^k" if abs(m - 1) < 1e-6 else "5x10^k" if abs(m - 5) < 1e-6 else "other_round"
     groups: dict[str, list[dict]] = {"10^k": [], "5x10^k": [], "other_round": [], "not_round": []}
     for T, r in level_results.items():
-        groups[tier(T)].append(r)
+        if estimable(T):                       # v1.4 guard: $2M (8/1) and $3M (0/5) drop out
+            groups[tier(T)].append(r)
     groups["not_round"] = [r for r in placebo_results if r.get("counted")]
     out = {}
     for g, rs in groups.items():
@@ -152,7 +183,8 @@ def tiers(level_results: dict[float, dict], placebo_results: list[dict]) -> dict
         m, se = float((w * lw).sum() / w.sum()), float(np.sqrt(1 / w.sum()))
         out[g] = {"W": float(np.exp(m)), "ci": [float(np.exp(m - 1.96 * se)), float(np.exp(m + 1.96 * se))],
                   "n_min_side": int(min(r["n_min_side"] for r in rs)), "levels": [float(r["T"]) for r in rs],
-                  "method": "inverse-variance pooled ln W"}
+                  "method": "inverse-variance pooled ln W",
+                  "note": "Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow."}
     return out
 
 

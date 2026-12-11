@@ -2,6 +2,7 @@
 No free text: every string a reader sees on the first screen comes from here."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 VERDICTS = ("Wall", "Weak wall", "No meaningful wall (Myth)", "Reverse", "Not enough tokens to tell")
@@ -35,12 +36,24 @@ def attribution(usd_wall: bool, sol_wall: bool, clean_runs: bool) -> str:
     return "neither"
 
 
+def bound_line(ci: tuple[float, float], where: str = "$1M") -> str:
+    """v1.4 A8: a reading of the pre-registered 95% interval (lo floored, hi ceiled to 2 decimals)."""
+    lo, hi = ci
+    lo_s, hi_s = f"{math.floor(lo * 100 + 1e-9) / 100:.2f}", f"{math.ceil(hi * 100 - 1e-9) / 100:.2f}"
+    if hi < 1:
+        return f"At {where}, the 95% interval ({lo_s}–{hi_s}×) rules out any wall."
+    if lo > 1:
+        return f"At {where}, the 95% interval puts the wall between {lo_s}× and {hi_s}×."
+    return (f"At {where}, the data rule out a wall larger than {hi_s}× and a reverse effect below {lo_s}× "
+            f"(95% interval).")
+
+
 def make_headline(verdict: str, W: float, ci: tuple[float, float], n_per_side: int,
-                  attribution_outcome: str | None = None, pooled: bool = False) -> Headline:
-    """Mechanical headline + the v1.4 bound line ("The data rule out a wall larger than {hi:.2f}×.")."""
+                  attribution_outcome: str | None = None, pooled: bool = False, where: str = "$1M") -> Headline:
+    """Mechanical headline + the v1.4 bound line read from the CI."""
     from dataclasses import replace
     h = _make_headline(verdict, W, ci, n_per_side, attribution_outcome, pooled)
-    return replace(h, bound=f"The data rule out a wall larger than {ci[1]:.2f}×.")
+    return replace(h, bound=bound_line(ci, where))
 
 
 def _make_headline(verdict: str, W: float, ci: tuple[float, float], n_per_side: int,

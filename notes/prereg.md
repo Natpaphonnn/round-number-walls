@@ -396,21 +396,26 @@ The tagged R3 bounds (SOL < $90.5 or > $110.5) still decide the clean-subsample 
   - **`n_capped` = 747**;
   - `n_no_qualifying_minute` = 92; `n_under_620_sol` = 456; `n_eligible` = 13,979.
 - The screen stage logged 32,918 of 100,020 pools at ≥ $250k.
+- Also seen: SOL-bucket and coverage counts, and a projection from combined window counts of about 720 tokens per side at $1M. The bound line was added because that projection makes the 'Myth' rule hard to meet. It was chosen knowing sample size, not direction.
+- The final blinded file had not been written when this was tagged (the fine stage was still running), so the counts above are from the 150k-stop file.
 - `data/derived/peaks_blind.parquet` has not been opened, and `scripts/build_results.py` has not been run.
 
 ### A7. Everything pre-registered but not yet implemented, now in code (no rule changes)
-All of these are in `src/rnw/robustness.py` and `results.build`, tested on synthetic data in `tests/test_robustness.py`. Each is stored as `R["robustness"][name] = {W, ci, n_min_side}`, or `{error}` / `{not_run}`, at $1M.
+All of these are in `src/rnw/robustness.py` and `results.build`, tested on synthetic data in `tests/test_robustness.py`. Each is stored as `R["robustness"][name] = {W, ci, n_min_side}`, or `{error}` / `{not_run}`, at $1M. Every robustness run uses B = 2,000 bootstrap draws, the same as the primary.
+
+**Guard (added here, design-only, motivated by synthetic data): any run added in v1.4 is reported as 'not estimable' if fewer than 3 un-dummied bins remain on either side of its level. By this rule $2M (8/1) and $3M (0/5) are not estimable; the 'other round' tier is $2.5M alone.**
+The guard covers every §9 run, the tier levels and the level scan. The tagged analyses are unaffected: the primary has 8/8 un-dummied bins, $500k and $5M 5/8, $10M 8/8.
 
 **§9 robustness runs:**
-- Peak = hourly high; peak = hourly close (eligibility re-evaluated with that peak).
+- Peak = hourly high; peak = hourly close (eligibility re-evaluated with that peak). Tokens with no qualifying minute (`n_no_qualifying_minute`) have no primary peak but do have an hourly high, so they enter the hourly-high run.
 - Settled rule 7 d and 30 d.
-- Fit window ±0.45 and ±0.8.
+- Fit window ±0.45 and ±0.8. At $1M the ±0.8 run keeps exactly the primary's un-dummied bins (8/8): the extra bins fall inside the $500k and $2M excluded windows and are dummied. It will therefore print numbers identical to the primary.
 - Bin width 0.025 and 0.10.
-- Excluded window [−0.10, +0.10) and [−0.20, +0.15).
+- Excluded window [−0.10, +0.10) and [−0.20, +0.15). The alternative window is applied to all round levels' windows (§5.2 fixes the others at [−0.15, +0.10) only for the primary).
 - Polynomial order 2 and 4.
 - Drop supply-flagged tokens.
-- **Fee-band dummies:** the 9,820 SOL tier mapped to USD at SOL's p05–p95 at peak times among eligible tokens. It is reported as "not estimable" if fewer than 3 un-dummied bins remain on either side of $1M, because the counterfactual would then be a one-sided extrapolation. That guard is added here.
-- Screener-found tokens only; trade-sampling-only tokens.
+- **Fee-band dummies:** the 9,820 SOL tier mapped to USD at the §7 Aug–Oct hourly SOL p05–p95 ($73.65–$120.62, i.e. $723k–$1.18M; 11 of 24 bins, as §4.3 states).
+- Screener-found tokens only; trade-sampling-only tokens; tokens found by trades or the screener (union_found; v1.1 A2 says this subsample "is kept").
 - Strict clean subsample.
 - Each cohort month.
 - The secondary DEX cohort is `not_run`.
@@ -418,18 +423,35 @@ All of these are in `src/rnw/robustness.py` and `results.build`, tested on synth
 **§5.6 roundness tiers:** inverse-variance pooled ln W, using the bootstrap SE of ln W, for four tiers:
 - 10^k ($1M, $10M);
 - 5×10^k ($500k, $5M);
-- other round ($2M, $2.5M, $3M);
+- other round ($2.5M alone after the guard; $2M and $3M are not estimable);
 - not round (the counted placebos).
 
-**§5.7 density test:** McCrary (2008) at ln $1M, with bin 0.05, bandwidth 0.30, local linear fit and a triangular kernel. It is reported as W = f(c−)/f(c+) with a 95% CI. The method was left open in §5.7 ("whichever installs"), and these parameters are fixed here.
+**§5.7 density test:** McCrary (2008) at ln $1M, with bin 0.05, bandwidth 0.30, local linear fit and a triangular kernel. It is reported as the density ratio f(c−)/f(c+) with a 95% CI (stored under the key `W`, but it is not the headline W). Its standard error assumes independent tokens (no clustering by creation day). The method was left open in §5.7 ("whichever installs"), and these parameters are fixed here.
 
 ### A8. Named checks and a bound line (readings, not new tests)
 - **`check_nominal_1B_supply`:** W with market cap = price × 1,000,000,000 instead of on-chain supply. This addresses the 68% supply-flag rate.
 - **`check_drop_capped`:** W without the tokens whose minute search hit the 8-hour cap.
-- **Bound line:** every headline gets a second line read from the pre-registered CI: "The data rule out a wall larger than {CI upper:.2f}×." No new test or verdict.
+- **Bound line:** every headline gets a second line read from the pre-registered 95% CI. It is keyed on the interval, with lo floored and hi ceiled to 2 decimals, and {where} names which W ("$1M", or the pooled levels when the pooled estimate leads):
+  - hi < 1: "At {where}, the 95% interval ({lo}–{hi}×) rules out any wall."
+  - lo > 1: "At {where}, the 95% interval puts the wall between {lo}× and {hi}×."
+  - otherwise: "At {where}, the data rule out a wall larger than {hi}× and a reverse effect below {lo}× (95% interval)."
+
+  No new test or verdict.
 
 ### A9. Descriptive level scan
-W and 95% CI at every 0.05 ln step, on a grid anchored at $1M, plus every round level. It runs from the first level whose fit window lies wholly above the data floor (floor × e^0.6) up to $12M, with B = max(500, B/4). It is stored as `R["level_scan"]` with `descriptive: true` and drawn as one curve. **No verdict attaches to it**, and it does not replace the placebo rank (§5.5).
+W and 95% CI at every 0.05 ln step, on a grid anchored at $1M, plus every round level. It runs from the first level whose fit window lies wholly above the data floor (floor × e^0.6) up to $12M, with B = max(500, B/4) (500 at B = 2,000; the same default in `results.build` and `scripts/build_results.py`). It is stored as `R["level_scan"]` with `descriptive: true` and drawn as one curve. **No verdict attaches to it**, and it does not replace the placebo rank (§5.5).
+
+### A10. Reporting rules, fixed before any peak is opened
+- The primary stays as tagged. If the verdict word under check_nominal_1B_supply or check_drop_capped differs from the primary's, both are printed on the home page. (The check's verdict uses the §6.2 rules; its z is ranked against the primary's counted placebos.)
+- Any robustness row with fewer than 100 tokens per side is shown as 'too few tokens' (the §5.5 rule).
+- The Robustness page ends with one fixed sentence: 'k of m estimable runs have a CI containing the primary W.' The m runs are the $1M runs in `R["robustness"]` that have a CI and at least 100 tokens per side. Tiers and the density ratio are excluded because they measure other quantities.
+- The distribution of supply/1e9 among flagged tokens is reported (descriptive).
+- union_found run (found by trades or megafilter), as kept by v1.1 A2, is now coded.
+- Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow.
+- **Hero chart:** a dot plot of the Chart 1 bin counts, using the same bins as Chart 1 (0.05 ln bins anchored at $1M, $300k–$3M, log axis).
+  - Each token is one dot stacked in its bin, with a line at $1M and the fitted counterfactual curve over it.
+  - Caption: "Each dot is a token that peaked here." It carries the verdict and the bound line.
+  - It is built from bin counts only; no per-token data is published.
 
 **Unchanged:** cohort, sample, screen, peak definition, estimator, primary test, family, verdict rules, attribution and presentation rules.
 

@@ -1,6 +1,6 @@
 {
  "synthetic": true,
- "generated_utc": "2026-12-10T23:30:02+00:00",
+ "generated_utc": "2026-12-11T00:04:27+00:00",
  "prereg_tags": {
   "prereg-v1": "f14d5e9",
   "prereg-v1.1": "091fb0a",
@@ -919,6 +919,11 @@
    "n_below": 1951,
    "n_above": 1158,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "peak_hourly_close": {
@@ -934,6 +939,11 @@
    "n_below": 1860,
    "n_above": 1075,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "settled_7d": {
@@ -949,6 +959,11 @@
    "n_below": 1964,
    "n_above": 1006,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58139
   },
   "settled_30d": {
@@ -964,6 +979,11 @@
    "n_below": 2014,
    "n_above": 1033,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 59386
   },
   "fit_window_pm0.45": {
@@ -979,6 +999,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    6,
+    7
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "fit_window_pm0.8": {
@@ -994,6 +1019,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "bin_width_0.025": {
@@ -1009,6 +1039,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    17,
+    17
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "bin_width_0.1": {
@@ -1024,6 +1059,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    3,
+    4
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "excluded_window_-0.10_+0.10": {
@@ -1039,6 +1079,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    9,
+    9
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "excluded_window_-0.20_+0.15": {
@@ -1054,6 +1099,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    6,
+    6
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "poly_order_2": {
@@ -1069,6 +1119,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "poly_order_4": {
@@ -1084,6 +1139,11 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 58836
   },
   "drop_supply_flagged": {
@@ -1099,6 +1159,11 @@
    "n_below": 1894,
    "n_above": 976,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 55963
   },
   "fee_band_dummies": {
@@ -1114,14 +1179,15 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
-   "n_tokens": 58836,
-   "band_usd": [
-    723444.9327716382,
-    1195024.9537663278
-   ],
    "undummied_bins_below_above": [
     4,
     6
+   ],
+   "too_few_tokens": false,
+   "n_tokens": 58836,
+   "band_usd": [
+    723243.0000000006,
+    1184488.4000000001
    ]
   },
   "megafilter_found_only": {
@@ -1137,6 +1203,11 @@
    "n_below": 201,
    "n_above": 107,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 5846
   },
   "trades_only": {
@@ -1152,7 +1223,32 @@
    "n_below": 889,
    "n_above": 458,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 26676
+  },
+  "union_found": {
+   "W": 1.747400156823212,
+   "ci": [
+    1.5814715247840598,
+    1.9340795195605212
+   ],
+   "n_min_side": 565,
+   "p": 0.01,
+   "se_logW": 0.05264564384365683,
+   "z": 10.601619011174897,
+   "n_below": 1090,
+   "n_above": 565,
+   "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
+   "n_tokens": 32522
   },
   "strict_clean_subsample": {
    "W": 1.8167326872461298,
@@ -1167,6 +1263,11 @@
    "n_below": 499,
    "n_above": 250,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 14453
   },
   "month_2026-08": {
@@ -1182,6 +1283,11 @@
    "n_below": 660,
    "n_above": 340,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 19871
   },
   "month_2026-09": {
@@ -1197,6 +1303,11 @@
    "n_below": 639,
    "n_above": 337,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 19094
   },
   "month_2026-10": {
@@ -1212,6 +1323,11 @@
    "n_below": 695,
    "n_above": 347,
    "T": 1000000.0,
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
    "n_tokens": 19871
   },
   "secondary_dex_cohort": {
@@ -1230,7 +1346,14 @@
    "n_below": 1994,
    "n_above": 1024,
    "T": 1000000.0,
-   "n_tokens": 58836
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
+   "n_tokens": 58836,
+   "z_rank": 1,
+   "verdict": "Wall"
   },
   "check_drop_capped": {
    "W": 1.7692858538034393,
@@ -1245,7 +1368,14 @@
    "n_below": 1958,
    "n_above": 1002,
    "T": 1000000.0,
-   "n_tokens": 57679
+   "undummied_bins_below_above": [
+    8,
+    8
+   ],
+   "too_few_tokens": false,
+   "n_tokens": 57679,
+   "z_rank": 1,
+   "verdict": "Wall"
   },
   "density_test_mccrary": {
    "W": 2.0107933235993034,
@@ -1257,6 +1387,8 @@
    "theta": -0.6985293325598856,
    "se_theta": 0.04899566903008442,
    "z": -14.256960796493527,
+   "too_few_tokens": false,
+   "label": "density ratio; standard error assumes independent tokens",
    "method": "McCrary (2008), bin 0.05, bandwidth 0.3, local linear, triangular kernel"
   },
   "tier_10^k": {
@@ -1270,7 +1402,8 @@
     1000000.0,
     10000000.0
    ],
-   "method": "inverse-variance pooled ln W"
+   "method": "inverse-variance pooled ln W",
+   "note": "Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow."
   },
   "tier_5x10^k": {
    "W": 1.0376823935955053,
@@ -1283,21 +1416,21 @@
     500000.0,
     5000000.0
    ],
-   "method": "inverse-variance pooled ln W"
+   "method": "inverse-variance pooled ln W",
+   "note": "Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow."
   },
   "tier_other_round": {
-   "W": 0.9601893994143319,
+   "W": 0.9520794865968636,
    "ci": [
-    0.8836977239731536,
-    1.0433020904506305
+    0.8527728681170342,
+    1.0629505026350647
    ],
-   "n_min_side": 423,
+   "n_min_side": 596,
    "levels": [
-    2000000.0,
-    2500000.0,
-    3000000.0
+    2500000.0
    ],
-   "method": "inverse-variance pooled ln W"
+   "method": "inverse-variance pooled ln W",
+   "note": "Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow."
   },
   "tier_not_round": {
    "W": 0.9970667325559166,
@@ -1321,8 +1454,41 @@
     7201370.504041741,
     7570592.665193927
    ],
-   "method": "inverse-variance pooled ln W"
+   "method": "inverse-variance pooled ln W",
+   "note": "Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow."
   }
+ },
+ "robustness_summary": {
+  "k": 21,
+  "m": 23,
+  "sentence": "21 of 23 estimable runs have a CI containing the primary W."
+ },
+ "checks": {
+  "check_nominal_1B_supply": {
+   "verdict": "Wall",
+   "differs_from_primary": false
+  },
+  "check_drop_capped": {
+   "verdict": "Wall",
+   "differs_from_primary": false
+  }
+ },
+ "supply_flagged_distribution": {
+  "descriptive": true,
+  "n_flagged": 2931,
+  "quantiles": {
+   "p01": 1.0,
+   "p05": 1.0,
+   "p25": 1.0,
+   "p50": 1.0,
+   "p75": 1.0,
+   "p95": 1.0,
+   "p99": 1.0
+  },
+  "share_above_1": 0.0,
+  "share_below_1": 0.0,
+  "min": 1.0,
+  "max": 1.0
  },
  "level_scan": {
   "descriptive": true,
@@ -1344,6 +1510,11 @@
     "n_below": 3365,
     "n_above": 3005,
     "T": 472366.55,
+    "undummied_bins_below_above": [
+     4,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1359,6 +1530,11 @@
     "n_below": 3222,
     "n_above": 2816,
     "T": 496585.3,
+    "undummied_bins_below_above": [
+     5,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1374,6 +1550,11 @@
     "n_below": 3187,
     "n_above": 2771,
     "T": 500000.0,
+    "undummied_bins_below_above": [
+     5,
+     8
+    ],
+    "too_few_tokens": false,
     "round": true
    },
    {
@@ -1389,6 +1570,11 @@
     "n_below": 3005,
     "n_above": 2700,
     "T": 522045.78,
+    "undummied_bins_below_above": [
+     5,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1404,6 +1590,11 @@
     "n_below": 2816,
     "n_above": 2527,
     "T": 548811.64,
+    "undummied_bins_below_above": [
+     5,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1419,6 +1610,11 @@
     "n_below": 2700,
     "n_above": 2370,
     "T": 576949.81,
+    "undummied_bins_below_above": [
+     5,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1434,6 +1630,11 @@
     "n_below": 2527,
     "n_above": 2298,
     "T": 606530.66,
+    "undummied_bins_below_above": [
+     5,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1449,6 +1650,11 @@
     "n_below": 2370,
     "n_above": 2162,
     "T": 637628.15,
+    "undummied_bins_below_above": [
+     4,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1464,6 +1670,11 @@
     "n_below": 2298,
     "n_above": 2071,
     "T": 670320.05,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1479,6 +1690,11 @@
     "n_below": 2162,
     "n_above": 2030,
     "T": 704688.09,
+    "undummied_bins_below_above": [
+     3,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1494,6 +1710,11 @@
     "n_below": 2071,
     "n_above": 1869,
     "T": 740818.22,
+    "undummied_bins_below_above": [
+     3,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1509,6 +1730,11 @@
     "n_below": 2030,
     "n_above": 1705,
     "T": 778800.78,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1524,6 +1750,11 @@
     "n_below": 1869,
     "n_above": 1694,
     "T": 818730.75,
+    "undummied_bins_below_above": [
+     4,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1539,6 +1770,11 @@
     "n_below": 1705,
     "n_above": 1875,
     "T": 860707.98,
+    "undummied_bins_below_above": [
+     5,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1554,6 +1790,11 @@
     "n_below": 1694,
     "n_above": 1994,
     "T": 904837.42,
+    "undummied_bins_below_above": [
+     6,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1569,6 +1810,11 @@
     "n_below": 1875,
     "n_above": 1478,
     "T": 951229.42,
+    "undummied_bins_below_above": [
+     7,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1584,6 +1830,11 @@
     "n_below": 1994,
     "n_above": 1024,
     "T": 1000000.0,
+    "undummied_bins_below_above": [
+     8,
+     8
+    ],
+    "too_few_tokens": false,
     "round": true
    },
    {
@@ -1599,6 +1850,11 @@
     "n_below": 1478,
     "n_above": 1166,
     "T": 1051271.1,
+    "undummied_bins_below_above": [
+     7,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1614,6 +1870,11 @@
     "n_below": 1024,
     "n_above": 1268,
     "T": 1105170.92,
+    "undummied_bins_below_above": [
+     6,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1629,6 +1890,11 @@
     "n_below": 1166,
     "n_above": 1233,
     "T": 1161834.24,
+    "undummied_bins_below_above": [
+     6,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1644,6 +1910,11 @@
     "n_below": 1268,
     "n_above": 1131,
     "T": 1221402.76,
+    "undummied_bins_below_above": [
+     4,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1659,136 +1930,101 @@
     "n_below": 1233,
     "n_above": 1082,
     "T": 1284025.42,
+    "undummied_bins_below_above": [
+     3,
+     3
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
-    "W": 0.9522404714181777,
-    "ci": [
-     0.8807424110034051,
-     1.0359436778870625
-    ],
-    "n_min_side": 1083,
-    "p": 0.36,
-    "se_logW": 0.042982741142631446,
-    "z": -1.1385425582302322,
-    "n_below": 1131,
-    "n_above": 1083,
     "T": 1349858.81,
+    "undummied_bins_below_above": [
+     3,
+     2
+    ],
+    "error": "not estimable: 3 un-dummied bins below and 2 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 1.0016075556186361,
-    "ci": [
-     0.9297853318154816,
-     1.0914327119704148
-    ],
-    "n_min_side": 978,
-    "p": 0.96,
-    "se_logW": 0.050956403174815,
-    "z": 0.03152233643123948,
-    "n_below": 1082,
-    "n_above": 978,
     "T": 1419067.55,
+    "undummied_bins_below_above": [
+     4,
+     1
+    ],
+    "error": "not estimable: 4 un-dummied bins below and 1 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 1491824.7,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     3,
+     0
+    ],
+    "error": "not estimable: 3 un-dummied bins below and 0 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 1568312.19,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     4,
+     0
+    ],
+    "error": "not estimable: 4 un-dummied bins below and 0 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 32.49028104626132,
-    "ci": [
-     0.7635539440518456,
-     1375.8607921209243
-    ],
-    "n_min_side": 865,
-    "p": 0.16,
-    "se_logW": 2.0021989597488146,
-    "z": 1.7385589893220104,
-    "n_below": 916,
-    "n_above": 865,
     "T": 1648721.27,
+    "undummied_bins_below_above": [
+     5,
+     0
+    ],
+    "error": "not estimable: 5 un-dummied bins below and 0 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 2.6483198941877943,
-    "ci": [
-     0.40429082341702804,
-     10.970477146246546
-    ],
-    "n_min_side": 783,
-    "p": 0.4,
-    "se_logW": 1.0055363071840977,
-    "z": 0.9685631734848505,
-    "n_below": 935,
-    "n_above": 783,
     "T": 1733253.02,
+    "undummied_bins_below_above": [
+     6,
+     0
+    ],
+    "error": "not estimable: 6 un-dummied bins below and 0 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 0.5787592917461508,
-    "ci": [
-     0.1734206923013691,
-     2.1497970381367186
-    ],
-    "n_min_side": 733,
-    "p": 0.36,
-    "se_logW": 0.7477598276913914,
-    "z": -0.7313426030734955,
-    "n_below": 865,
-    "n_above": 733,
     "T": 1822118.8,
+    "undummied_bins_below_above": [
+     7,
+     0
+    ],
+    "error": "not estimable: 7 un-dummied bins below and 0 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 0.9913468326640162,
-    "ci": [
-     0.8614559617061454,
-     1.120212071385385
-    ],
-    "n_min_side": 701,
-    "p": 0.84,
-    "se_logW": 0.07250605170657208,
-    "z": -0.11986342064710123,
-    "n_below": 783,
-    "n_above": 701,
     "T": 1915540.83,
+    "undummied_bins_below_above": [
+     8,
+     1
+    ],
+    "error": "not estimable: 8 un-dummied bins below and 1 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 0.9708415162889383,
-    "ci": [
-     0.8597314262208566,
-     1.1104798177796433
-    ],
-    "n_min_side": 717,
-    "p": 0.6,
-    "se_logW": 0.0705932981103815,
-    "z": -0.41919051536689783,
-    "n_below": 740,
-    "n_above": 717,
     "T": 2000000.0,
+    "undummied_bins_below_above": [
+     8,
+     1
+    ],
+    "error": "not estimable: 8 un-dummied bins below and 1 above (need >= 3 each side)",
     "round": true
    },
    {
-    "W": 0.9177314471243675,
-    "ci": [
-     0.8417545123795805,
-     1.0171729217553716
-    ],
-    "n_min_side": 707,
-    "p": 0.24,
-    "se_logW": 0.05703526013234616,
-    "z": -1.5052175131635577,
-    "n_below": 733,
-    "n_above": 707,
     "T": 2013752.71,
+    "undummied_bins_below_above": [
+     8,
+     2
+    ],
+    "error": "not estimable: 8 un-dummied bins below and 2 above (need >= 3 each side)",
     "round": false
    },
    {
@@ -1804,6 +2040,11 @@
     "n_below": 701,
     "n_above": 671,
     "T": 2117000.02,
+    "undummied_bins_below_above": [
+     7,
+     3
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1819,6 +2060,11 @@
     "n_below": 707,
     "n_above": 638,
     "T": 2225540.93,
+    "undummied_bins_below_above": [
+     6,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1834,6 +2080,11 @@
     "n_below": 671,
     "n_above": 618,
     "T": 2339646.85,
+    "undummied_bins_below_above": [
+     5,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1849,6 +2100,11 @@
     "n_below": 638,
     "n_above": 606,
     "T": 2459603.11,
+    "undummied_bins_below_above": [
+     4,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -1864,6 +2120,11 @@
     "n_below": 637,
     "n_above": 596,
     "T": 2500000.0,
+    "undummied_bins_below_above": [
+     4,
+     4
+    ],
+    "too_few_tokens": false,
     "round": true
    },
    {
@@ -1879,121 +2140,110 @@
     "n_below": 618,
     "n_above": 570,
     "T": 2585709.66,
+    "undummied_bins_below_above": [
+     3,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
-    "W": 1.013582942884626,
-    "ci": [
-     0.8577150782191565,
-     1.161743244114459
-    ],
-    "n_min_side": 515,
-    "p": 0.92,
-    "se_logW": 0.0770608333658644,
-    "z": 0.17507624876028965,
-    "n_below": 606,
-    "n_above": 515,
     "T": 2718281.83,
+    "undummied_bins_below_above": [
+     2,
+     5
+    ],
+    "error": "not estimable: 2 un-dummied bins below and 5 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 1.082841070349377,
-    "ci": [
-     0.6199287293130149,
-     1.6065987816217318
-    ],
-    "n_min_side": 458,
-    "p": 0.92,
-    "se_logW": 0.25920817251312855,
-    "z": 0.3070435898370845,
-    "n_below": 570,
-    "n_above": 458,
     "T": 2857651.12,
+    "undummied_bins_below_above": [
+     1,
+     5
+    ],
+    "error": "not estimable: 1 un-dummied bins below and 5 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 1.1112572213703766,
-    "ci": [
-     0.007707013977534526,
-     16.280913470695854
-    ],
-    "n_min_side": 423,
-    "p": 0.84,
-    "se_logW": 2.1582251939311017,
-    "z": 0.04887905420738345,
-    "n_below": 516,
-    "n_above": 423,
     "T": 3000000.0,
+    "undummied_bins_below_above": [
+     0,
+     5
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 5 above (need >= 3 each side)",
     "round": true
    },
    {
-    "W": 1.1215621861720686,
-    "ci": [
-     0.022213482480150062,
-     22.1964861100999
-    ],
-    "n_min_side": 417,
-    "p": 0.8,
-    "se_logW": 2.068079423796274,
-    "z": 0.05547297711420276,
-    "n_below": 515,
-    "n_above": 417,
     "T": 3004166.02,
+    "undummied_bins_below_above": [
+     0,
+     5
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 5 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 3158192.91,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     0,
+     4
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 4 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 3320116.92,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     0,
+     4
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 4 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 3490342.96,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     0,
+     4
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 4 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 3669296.67,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     0,
+     4
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 4 above (need >= 3 each side)",
     "round": false
    },
    {
     "T": 3857425.53,
-    "error": "too few non-dummied bins for polynomial order",
+    "undummied_bins_below_above": [
+     0,
+     4
+    ],
+    "error": "not estimable: 0 un-dummied bins below and 4 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 0.8479433544663151,
-    "ci": [
-     0.6360202491632235,
-     1.126545246755044
-    ],
-    "n_min_side": 368,
-    "p": 0.24,
-    "se_logW": 0.16054656294214376,
-    "z": -1.0273744973240388,
-    "n_below": 379,
-    "n_above": 368,
     "T": 4055199.97,
+    "undummied_bins_below_above": [
+     1,
+     5
+    ],
+    "error": "not estimable: 1 un-dummied bins below and 5 above (need >= 3 each side)",
     "round": false
    },
    {
-    "W": 1.0675867586242793,
-    "ci": [
-     0.9300131320415173,
-     1.2219830461889114
-    ],
-    "n_min_side": 321,
-    "p": 0.4,
-    "se_logW": 0.07679400150605774,
-    "z": 0.8516385948320174,
-    "n_below": 382,
-    "n_above": 321,
     "T": 4263114.52,
+    "undummied_bins_below_above": [
+     2,
+     6
+    ],
+    "error": "not estimable: 2 un-dummied bins below and 6 above (need >= 3 each side)",
     "round": false
    },
    {
@@ -2009,6 +2259,11 @@
     "n_below": 368,
     "n_above": 285,
     "T": 4481689.07,
+    "undummied_bins_below_above": [
+     3,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2024,6 +2279,11 @@
     "n_below": 321,
     "n_above": 284,
     "T": 4711470.18,
+    "undummied_bins_below_above": [
+     4,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2039,6 +2299,11 @@
     "n_below": 285,
     "n_above": 274,
     "T": 4953032.42,
+    "undummied_bins_below_above": [
+     5,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2054,6 +2319,11 @@
     "n_below": 295,
     "n_above": 276,
     "T": 5000000.0,
+    "undummied_bins_below_above": [
+     5,
+     8
+    ],
+    "too_few_tokens": false,
     "round": true
    },
    {
@@ -2069,6 +2339,11 @@
     "n_below": 284,
     "n_above": 268,
     "T": 5206979.83,
+    "undummied_bins_below_above": [
+     5,
+     8
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2084,6 +2359,11 @@
     "n_below": 274,
     "n_above": 251,
     "T": 5473947.39,
+    "undummied_bins_below_above": [
+     5,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2099,6 +2379,11 @@
     "n_below": 268,
     "n_above": 225,
     "T": 5754602.68,
+    "undummied_bins_below_above": [
+     5,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2114,6 +2399,11 @@
     "n_below": 251,
     "n_above": 231,
     "T": 6049647.46,
+    "undummied_bins_below_above": [
+     5,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2129,6 +2419,11 @@
     "n_below": 225,
     "n_above": 228,
     "T": 6359819.52,
+    "undummied_bins_below_above": [
+     4,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2144,6 +2439,11 @@
     "n_below": 231,
     "n_above": 201,
     "T": 6685894.44,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2159,6 +2459,11 @@
     "n_below": 228,
     "n_above": 205,
     "T": 7028687.58,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2174,6 +2479,11 @@
     "n_below": 201,
     "n_above": 209,
     "T": 7389056.1,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2189,6 +2499,11 @@
     "n_below": 205,
     "n_above": 175,
     "T": 7767901.11,
+    "undummied_bins_below_above": [
+     3,
+     4
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2204,6 +2519,11 @@
     "n_below": 209,
     "n_above": 168,
     "T": 8166169.91,
+    "undummied_bins_below_above": [
+     4,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2219,6 +2539,11 @@
     "n_below": 175,
     "n_above": 166,
     "T": 8584858.4,
+    "undummied_bins_below_above": [
+     5,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2234,6 +2559,11 @@
     "n_below": 168,
     "n_above": 173,
     "T": 9025013.5,
+    "undummied_bins_below_above": [
+     6,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2249,6 +2579,11 @@
     "n_below": 166,
     "n_above": 166,
     "T": 9487735.84,
+    "undummied_bins_below_above": [
+     7,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2264,6 +2599,11 @@
     "n_below": 173,
     "n_above": 126,
     "T": 9974182.45,
+    "undummied_bins_below_above": [
+     8,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2279,6 +2619,11 @@
     "n_below": 173,
     "n_above": 123,
     "T": 10000000.0,
+    "undummied_bins_below_above": [
+     8,
+     8
+    ],
+    "too_few_tokens": false,
     "round": true
    },
    {
@@ -2294,6 +2639,11 @@
     "n_below": 166,
     "n_above": 120,
     "T": 10485569.72,
+    "undummied_bins_below_above": [
+     8,
+     7
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2309,6 +2659,11 @@
     "n_below": 126,
     "n_above": 120,
     "T": 11023176.38,
+    "undummied_bins_below_above": [
+     7,
+     6
+    ],
+    "too_few_tokens": false,
     "round": false
    },
    {
@@ -2324,6 +2679,11 @@
     "n_below": 120,
     "n_above": 122,
     "T": 11588346.72,
+    "undummied_bins_below_above": [
+     6,
+     5
+    ],
+    "too_few_tokens": false,
     "round": false
    }
   ]
@@ -2334,7 +2694,7 @@
   "kicker": "The $1M wall is real",
   "sentence": "Tokens are 1.77\u00d7 more likely to peak just below $1M than the smooth curve predicts (95% CI 1.61\u20131.91).",
   "chart_title": "Tokens are 1.77\u00d7 more likely to peak just below $1M",
-  "bound": "The data rule out a wall larger than 1.91\u00d7."
+  "bound": "At $1M, the 95% interval puts the wall between 1.60\u00d7 and 1.91\u00d7."
  },
  "chart1": {
   "edges_usd": [

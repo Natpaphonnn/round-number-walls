@@ -52,7 +52,7 @@ All raw responses are cached locally and never committed; only derived aggregate
 - [`prereg-v1.3`](../../tree/prereg-v1.3) (`{{RESULT_PREREG_V13}}`) lets the screen wait (until 10 Dec 12:00 UTC at the latest) for the complete on-chain list after a network outage.
 
 All three amendments were tagged before the screen started.
-- [`prereg-v1.4`](../../tree/prereg-v1.4) (`{{RESULT_PREREG_V14}}`), tagged after the blinded count but before any peak was opened, adds the full §9 robustness set, roundness tiers, a density test, two supply checks, a descriptive level scan and the CI bound line. It also records the 150k → 215k CoinGecko call-cap deviation.
+- [`prereg-v1.4`](../../tree/prereg-v1.4) (`{{RESULT_PREREG_V14}}`), tagged after the blinded count but before any peak was opened, adds the full §9 robustness set, roundness tiers, a density test, a nominal-supply check, a capped-search check, a descriptive level scan, the CI bound line and a design-only guard against one-sided fits. It also records the 150k → 215k CoinGecko call-cap deviation.
 - The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
 
 ## Limitations

@@ -145,10 +145,11 @@ ROBUST_LABELS = {
     "poly_order_2": "Polynomial order 2", "poly_order_4": "Polynomial order 4",
     "drop_supply_flagged": "Drop supply-flagged tokens", "fee_band_dummies": "Fee-band dummies (9,820 SOL)",
     "megafilter_found_only": "Screener-found tokens only", "trades_only": "Trade-sampling-only tokens",
+    "union_found": "Found by trades or screener (union)",
     "strict_clean_subsample": "Strict clean subsample (SOL far from $100)",
     "secondary_dex_cohort": "Secondary DEX cohort",
     "check_nominal_1B_supply": "Check: nominal 1B supply", "check_drop_capped": "Check: drop capped tokens",
-    "density_test_mccrary": "Density test (McCrary) at $1M",
+    "density_test_mccrary": "Density test (McCrary) at $1M: density ratio; standard error assumes independent tokens",
     "tier_10^k": "Tier: 10^k levels", "tier_5x10^k": "Tier: 5×10^k levels", "tier_other_round": "Tier: other round (2, 2.5, 3)",
     "tier_not_round": "Tier: not round (placebos)"}
 
@@ -156,17 +157,32 @@ ROBUST_LABELS = {
 def page_robust():
     synth_banner()
     st.header("Robustness")
-    st.write("Every pre-registered robustness run (prereg §9), the roundness tiers (§5.6), the density test (§5.7) and "
-             "two supply checks, all at $1M unless noted. None of them changes the headline verdict.")
+    st.write("Every pre-registered robustness run (prereg §9), the roundness tiers (§5.6), the density test (§5.7), "
+             "a supply check (nominal 1B supply) and a capped-search check, all at $1M unless noted. "
+             "None of them changes the headline verdict.")
     rob = R.get("robustness") or {}
+
+    def shown(r):
+        return "W" in r and not r.get("too_few_tokens")
     rows = [{"run": ROBUST_LABELS.get(k, k.replace("month_", "Cohort month ")),
-             "W": round(r["W"], 2) if "W" in r else None,
-             "95% CI": f"{r['ci'][0]:.2f}–{r['ci'][1]:.2f}" if "ci" in r else "",
+             "W": round(r["W"], 2) if shown(r) else None,
+             "95% CI": f"{r['ci'][0]:.2f}–{r['ci'][1]:.2f}" if shown(r) else "",
              "tokens/side": r.get("n_min_side"),
-             "note": r.get("not_run") or r.get("error") or ""} for k, r in rob.items()]
+             "note": ("too few tokens" if r.get("too_few_tokens") else r.get("not_run") or r.get("error") or "")}
+            for k, r in rob.items()]
     st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.caption("W = 1 means no wall. Tiers pool ln W across levels (inverse-variance). The density test compares "
-               "the density just below and just above $1M (local linear, bandwidth 0.30).")
+    st.caption("W = 1 means no wall. Rows with fewer than 100 tokens per side show 'too few tokens'. Tiers pool ln W "
+               "across levels (inverse-variance); tier CIs treat levels as independent, but placebo levels share "
+               "tokens, so those CIs are too narrow. The density test compares the density just below and just "
+               "above $1M (local linear, bandwidth 0.30).")
+    sd = R.get("supply_flagged_distribution")
+    if sd and sd.get("n_flagged"):
+        q = sd["quantiles"]
+        st.caption(f"Supply-flagged tokens (descriptive): {sd['n_flagged']:,} with on-chain supply ≠ 1B. "
+                   f"Supply / 1B: median {q['p50']:.3f}, p05 {q['p05']:.3f}, p95 {q['p95']:.3f}; "
+                   f"{sd['share_above_1']:.0%} above 1B.")
+    if R.get("robustness_summary"):
+        st.markdown(f"**{R['robustness_summary']['sentence']}**")
     endpoint("chart1")
     bottom_strip()
 
@@ -184,6 +200,12 @@ def page_home():
     st.markdown(f"#### {H['sentence']}")
     if H.get("bound"):
         st.markdown(f"**{H['bound']}**")
+    for name, c in (R.get("checks") or {}).items():      # prereg v1.4 A10: print both if the verdict word differs
+        if c.get("differs_from_primary"):
+            rc = R["robustness"][name]
+            st.markdown(f"Under the {ROBUST_LABELS[name].removeprefix('Check: ').lower()} check the verdict is "
+                        f"**{c['verdict']}** (W {rc['W']:.2f}, 95% CI {rc['ci'][0]:.2f}–{rc['ci'][1]:.2f}); "
+                        f"the pre-registered primary verdict is **{P['verdict']}**.")
     if LEAD is not P:
         st.caption("Fewer than 200 tokens per side at $1M, so the pre-registered lead is the pooled estimate; "
                    "$1M and the other round levels are shown below.")

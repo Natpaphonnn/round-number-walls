@@ -7,7 +7,7 @@ from rnw import estimator as est, results, robustness as rb, synthetic
 S9 = ["peak_hourly_high", "peak_hourly_close", "settled_7d", "settled_30d", "fit_window_pm0.45", "fit_window_pm0.8",
       "bin_width_0.025", "bin_width_0.1", "excluded_window_-0.10_+0.10", "excluded_window_-0.20_+0.15",
       "poly_order_2", "poly_order_4", "drop_supply_flagged", "fee_band_dummies", "megafilter_found_only",
-      "trades_only", "strict_clean_subsample", "month_2026-08", "month_2026-09", "month_2026-10",
+      "trades_only", "union_found", "strict_clean_subsample", "month_2026-08", "month_2026-09", "month_2026-10",
       "secondary_dex_cohort"]
 NAMED = ["check_nominal_1B_supply", "check_drop_capped", "density_test_mccrary"]
 
@@ -70,6 +70,14 @@ def test_tiers_and_scan_in_build():
     for g in ("tier_10^k", "tier_5x10^k", "tier_other_round", "tier_not_round"):
         assert g in r["robustness"]
         assert "W" in r["robustness"][g] or "error" in r["robustness"][g]
+    assert r["robustness"]["tier_other_round"]["levels"] == [2.5e6]          # $2M and $3M not estimable
+    s = r["robustness_summary"]
+    assert s["sentence"] == f"{s['k']} of {s['m']} estimable runs have a CI containing the primary W." and s["m"] >= 20
+    assert set(r["checks"]) == {"check_nominal_1B_supply", "check_drop_capped"}
+    assert all(c["verdict"] in ("Wall", "Weak wall", "No meaningful wall (Myth)", "Reverse",
+                                "Not enough tokens to tell") for c in r["checks"].values())
+    assert r["supply_flagged_distribution"]["descriptive"] is True
+    assert all("error" in p or "W" in p for p in r["level_scan"]["points"])
     assert r["robustness"]["tier_10^k"]["W"] > r["robustness"]["tier_not_round"]["W"]
     scan = r["level_scan"]
     assert scan["descriptive"] is True and all("verdict" not in p for p in scan["points"])
@@ -85,13 +93,58 @@ def test_tiers_and_scan_in_build():
 def test_bound_line_in_every_headline():
     from rnw import headline as hl
     for v, a in hl.ALL_CASES:
-        h = hl.make_headline(v, 1.1, (0.97, 1.24), 500, a)
-        assert h.bound == "The data rule out a wall larger than 1.24×."
+        h = hl.make_headline(v, 1.1, (0.971, 1.231), 500, a)
+        assert h.bound == ("At $1M, the data rule out a wall larger than 1.24× and a reverse effect below 0.97× "
+                           "(95% interval).")
+    assert hl.bound_line((0.801, 0.954)) == "At $1M, the 95% interval (0.80–0.96×) rules out any wall."
+    assert hl.bound_line((1.109, 1.401), "the pooled round levels") == \
+        "At the pooled round levels, the 95% interval puts the wall between 1.10× and 1.41×."
 
 
-def test_fee_band_guard_refuses_one_sided_extrapolation():
-    tok = synthetic.tokens(q=0.35, n=40_000, seed=8)
-    tok["primary_solusd"] = np.random.default_rng(1).uniform(54, 124, len(tok))   # band starts ~$565k
+def test_guard_design_counts():
+    assert rb.undummied_bins(1e6) == (8, 8)
+    assert rb.undummied_bins(2e6) == (8, 1) and not rb.estimable(2e6)
+    assert rb.undummied_bins(3e6) == (0, 5) and not rb.estimable(3e6)
+    assert rb.undummied_bins(2.5e6) == (4, 4) and rb.estimable(2.5e6)
+    assert rb.undummied_bins(1e6, est.Spec(bw=0.10)) == (3, 4)
+    band = tuple(float(np.log(rb.FEE_SOL * v)) for v in rb.FEE_BAND_SOLUSD)
+    assert rb.undummied_bins(1e6, est.Spec(extra_dummy_intervals=(band,))) == (4, 6)   # 11 of 24 bins dummied
+
+
+def test_guard_in_run_and_scan(wall):
+    tok, R = wall
+    assert "W" in R["fee_band_dummies"] and R["fee_band_dummies"]["band_usd"][0] == pytest.approx(723_243, rel=1e-4)
+    x = np.log(tok.primary_mcap_usd[rb.eligible_mask(tok)])
+    r = rb._run(x, tok.creation_day[rb.eligible_mask(tok)], 3e6, 10, est.SEED)
+    assert "not estimable" in r["error"] and r["undummied_bins_below_above"] == [0, 5]
+
+
+def test_pm08_fit_window_is_identical_to_primary(wall):
+    tok, R = wall
+    m = rb.eligible_mask(tok)
+    prim = rb._run(np.log(tok.primary_mcap_usd[m]), tok.creation_day[m], 1e6, 40, est.SEED)
+    assert R["fit_window_pm0.8"]["W"] == pytest.approx(prim["W"], rel=1e-9)
+
+
+def test_supply_distribution():
+    tok = synthetic.tokens(q=0.0, n=20_000, seed=3, supply_dev=0.5)
+    d = rb.supply_distribution(tok)
+    assert d["descriptive"] and d["n_flagged"] == int(tok.supply_flag.sum())
+    assert d["quantiles"]["p50"] == pytest.approx(1.5) and d["share_above_1"] == 1.0
+
+
+def test_too_few_tokens_flag():
+    tok = synthetic.tokens(q=0.35, n=60_000, seed=5)
     R = rb.robustness(tok, B=20)
-    assert "not estimable" in R["fee_band_dummies"]["error"]
-    assert R["fee_band_dummies"]["undummied_bins_below_above"][0] < 3
+    assert R["megafilter_found_only"]["too_few_tokens"] is (R["megafilter_found_only"]["n_min_side"] < 100)
+    small = rb.robustness(synthetic.tokens(q=0.35, n=3_000, seed=5), B=10)
+    assert any(r.get("too_few_tokens") for r in small.values())
+
+
+def test_build_asserts_matching_eligibility():
+    tok = synthetic.tokens(q=0.0, n=20_000, seed=9)
+    d = tok[rb.eligible_mask(tok)]
+    x = np.log(d.primary_mcap_usd.to_numpy())[:-5]
+    sol, cl = d.primary_solusd.to_numpy()[:-5], d.creation_day.to_numpy()[:-5]
+    with pytest.raises(AssertionError, match="eligibility"):
+        results.build(x, x - np.log(sol), sol, cl, {"synthetic": True}, B=10, B_placebo=10, tokens=tok)
