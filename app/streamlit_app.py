@@ -13,8 +13,14 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
+import importlib  # noqa: E402
+
 from rnw import display, aggregates, live  # noqa: E402
-from rnw.display import money  # noqa: E402
+
+# Streamlit Cloud keeps imported modules across a git-pull redeploy; display is stateless, so reload it to pick up
+# new helpers (live is not reloaded: it holds the daily call counter).
+display = importlib.reload(display)
+money = display.money
 
 ACCENT = "#C2410C"
 INK = "#1C1917"
