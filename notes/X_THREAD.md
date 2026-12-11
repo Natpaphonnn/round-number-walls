@@ -1,5 +1,5 @@
 # X post + thread draft (post from Nat's account after submission)
-Post 1 adapts FABLE's reviewed X post (results review Q2) to fit 280 characters with the @coingecko_api and @superteam tags; it is no longer verbatim. Attach `docs/screenshots/01_headline.png` to post 1 and `03_placebos.png` to post 3. Fill the live-app link after deploy. Each post is ≤ 280 characters (URLs count as 23; checked by tests/test_readme.py).
+Post 1 adapts FABLE's reviewed X post (results review Q2) to fit 280 characters with the @coingecko_api and @superteam tags; it is no longer verbatim. Attach `docs/screenshots/01_headline.png` to post 1 and `03_placebos.png` to post 3. Each post is ≤ 280 characters (URLs count as 23; checked by tests/test_readme.py).
 
 **1/5** (the X post)
 Do Solana tokens peak just below $1M? Test fixed in advance, run on 100k pump.fun graduates with @coingecko_api minute data: a weak wall. 1.19× more peaks just under $1M than expected (CI 1.08–1.31), not visible with hourly peaks. 94% that reached $905k passed $1M. @superteam
@@ -20,7 +20,7 @@ $1M was also ≈ 10,000 SOL. At 10,000 SOL: no excess (1.04×). Where the two we
 **5/5**
 Every rule was git-tagged before any peak was opened; deviations are in the README. Cohort from Solana RPC, peaks from CoinGecko OHLCV.
 
-Live app: {{LIVE_URL}}
+Live app: https://round-number-walls.streamlit.app
 Code + pre-registration: https://github.com/Natpaphonnn/round-number-walls
 
 Data by CoinGecko API. Not financial advice.

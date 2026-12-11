@@ -19,7 +19,7 @@ We fixed the test in advance, then screened 99,998 pump.fun graduates from Aug�
 - The 14,740 SOL fee test and 3 of the 16 placebos could not be fitted.
 - §5.4's ">1% bad draws" rule was applied per run: 'drop supply-flagged tokens' had 1.4% bad draws and is reported as failed (cause not known). With nominal 1B supply the ratio is 1.13× (1.03–1.24).
 
-**Live app:** (link added after deploy)
+**Live app:** https://round-number-walls.streamlit.app
 
 ![Headline chart](docs/screenshots/01_headline.png)
 

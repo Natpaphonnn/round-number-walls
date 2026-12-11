@@ -65,3 +65,12 @@ def test_x_posts_fit_280_chars():
     for i, p in enumerate(posts, 1):
         n = len(re.sub(r"https?://\S+|\{\{[A-Z_]+\}\}", "x" * 23, p.strip()))   # X counts every link as 23
         assert n <= 280, (i, n)
+
+
+def test_public_links_filled():
+    app, repo = "https://round-number-walls.streamlit.app", "https://github.com/Natpaphonnn/round-number-walls"
+    assert f"**Live app:** {app}" in (ROOT / "README.md").read_text()
+    form = (ROOT / "notes" / "SUBMIT_FORM.md").read_text()
+    assert f"## 1. Link to Your Submission *\n{app}" in form and f"## 3. Public GitHub repository *\n{repo}" in form
+    last = (ROOT / "notes" / "X_THREAD.md").read_text().split("**5/5**")[1]
+    assert app in last and repo in last and "{{" not in last

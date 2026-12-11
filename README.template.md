@@ -12,7 +12,7 @@ We fixed the test in advance, then screened 99,998 pump.fun graduates from Augâ€
 **Limits**
 {{RESULT_LIMITS}}
 
-**Live app:** {{RESULT_LIVE_URL}}
+**Live app:** https://round-number-walls.streamlit.app
 
 ![Headline chart](docs/screenshots/01_headline.png)
 

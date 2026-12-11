@@ -2,13 +2,13 @@
 Ready-to-paste text for each field. Numbers are the reviewed ones (FABLE results review, 11 Dec) from the single pre-registered run (commit `7267ee5`).
 
 ## 1. Link to Your Submission *
-(after deploy/post)
+https://round-number-walls.streamlit.app
 
 ## 2. Tweet Link
 (after deploy/post)
 
 ## 3. Public GitHub repository *
-(after deploy/post: https://github.com/Natpaphonnn/round-number-walls once it is public)
+https://github.com/Natpaphonnn/round-number-walls
 
 ## 4. Demo video ≤ 3 min *
 (after deploy/post: upload notes/release_assets/demo_clip_captions.mp4, 2:55)
