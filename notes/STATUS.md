@@ -65,3 +65,28 @@ Independent list = on-chain pump.fun `migrate` instructions (migration account 3
   - Prereg §1.5 called 150k "hard". This note records the deviation from that budget line.
 - **How.** The running process can't take a new cap, and stopping it early was not permitted here. So it stops itself at 150k (one "STOP budget" line; partial blinded files are overwritten by the rerun). It then restarts automatically with `--cohort onchain`. Every cached daily, hourly and minute file is reused, so pools already done cost almost no calls.
 - **Projection.** About 205k calls in total (≈ 56k more for the remaining ~56.5k pools), leaving about 10k margin under 215k. ETA about 06:00–06:30 UTC 11 Dec.
+
+## Blinded count complete, 11 Dec 2026 05:57:23 UTC (exit 0)
+- **Cohort:** on-chain migrations (v1.1 primary, v1.2 parser), hash subsample p = 0.9752: 100,020 of 102,544 graduates. Restart (215k cap) began 10 Dec 22:18:54 UTC.
+- **Counts:**
+  - `n_pools` 99,998 (22 pools lost to daily-data errors, the same 22 in both runs);
+  - screened under $250k 67,080; fine-pulled 32,918;
+  - no qualifying minute 198; capped 1,748; supply-flagged 22,539; under 620 SOL 1,062;
+  - **eligible 31,651**.
+- **Window counts (split-free):**
+
+  | Level | 0.5T–2T | ±0.10 combined | Projected per side |
+  |---|---|---|---|
+  | $500k | 15,266 | 2,823 | 1,270 |
+  | $1M | 11,308 | 1,566 | 705 |
+  | $5M | 4,610 | 676 | 304 |
+  | $10M | 4,049 | 497 | 224 |
+  | 10,000 SOL | 10,732 | 1,552 | 698 |
+  | 14,740 SOL | 7,612 | 942 | 424 |
+
+- **SOL buckets:** R3 1,379 / 5,788 / 4,141; strict 1,272 / 9,957 / 79.
+- **Coverage at $1M vs on-chain:** n = 12,950. Trade sampling 33.6%, screener 5.9%, union 34.4%. By month the union found 44.7% (Aug), 29.6% (Sep) and 31.2% (Oct). Chapman union coverage is 88%.
+- **CoinGecko calls:** 205,113 in total (cap 215,000). RPM ≤ 180.
+- **Errors (restarted run):** 22 daily-data errors; 0 fine, 0 screen and 0 supply errors; 0 tracebacks; 0 rate-limit (429) responses.
+- **Stop lines:** only the planned one, `2026-12-10 22:18:39Z STOP budget: project budget of 150000 calls reached`.
+- **Order of events:** `prereg-v1.4` was tagged and pushed at 00:10:53 UTC on 11 Dec, before this final file was read.
