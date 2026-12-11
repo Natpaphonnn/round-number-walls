@@ -24,34 +24,33 @@ LEAD_IN, GAP = 1.0, 0.2
 
 # (seconds, screen, voiceover line). Reviewed numbers only (FABLE results review Q2/Q3).
 SCENES = [
-    (15, "App home, top",
-     "Traders say Solana memecoins peak just below a million dollars. Does that wall exist? I tested it on about "
-     "100,000 pump.fun tokens that graduated to PumpSwap from August to October 2026, with every rule fixed in advance."),
-    (25, "Verdict, bound line, §7 box, Limits",
-     "Verdict: weak wall. Tokens were 1.19 times more likely to peak just below $1M than a smooth curve predicts, "
-     "with a 95% interval of 1.08 to 1.31. The pre-registered attribution headline still reads 'The $1M wall is a "
-     "myth': where $1M and 10,000 SOL are far apart, there were too few tokens to tell."),
-    (30, "Chart 1: bars, curve, shaded excess",
-     "Grey bars show where each token's all-time high landed, in 5% bins from $300k to $3M. The line is a smooth "
-     "curve fitted away from $1M. The orange is the extra just under $1M: about 205 tokens, with almost no matching "
-     "hole above. Market caps fall steeply, so the raw ratio overstates it; the normalised ratio corrects for that."),
-    (25, "Placebo check",
-     "Any method can find a bump somewhere, so I ran the same test at 13 ordinary levels. $1M ranks first of 14. "
-     "Four placebo intervals also exclude 1, so the rank is the safer reading. $500k shows the same 1.19; $5M and "
-     "$10M show nothing."),
-    (20, "USD vs SOL",
-     "$1M was also about 10,000 SOL. At 10,000 SOL there is no excess: 1.04. And the bump shows only with the "
-     "minute-level peak, not with hourly highs or hourly closes."),
+    (20, "Home: question, deck and hero chart",
+     "Do pump.fun tokens top out just under a million dollars? I tested it on 100,000 Solana tokens that graduated "
+     "from pump.fun from August to October 2026, with one test fixed in advance. The answer: a little."),
+    (25, "Hero chart: bars, trend line, orange excess",
+     "Grey bars show where each token's all-time high landed. The line is the trend fitted without the bands around "
+     "$1M. The orange is the pile-up: about 205 more tokens peaked just under $1M than the trend predicts, 1.19 times, "
+     "with a 95% interval of 1.08 to 1.31. But 94.3% of tokens that reached $905k still went past $1M; 95.1% were "
+     "expected to."),
+    (30, "Try another price: level picker",
+     "Is $1M special? Pick another price. $500k shows a similar bump, 1.19. $5M and $10M show none. Ordinary levels "
+     "bump too: $722k at 1.12 and $7.2M at 1.26, and two levels dip. $1M still ranks first of 14 on strength of "
+     "evidence, so the pre-registered verdict is a weak wall."),
     (25, "Near a wall (live), then Check a token",
-     "This page is live from the CoinGecko API: tokens right now within 10% below a wall, next to the cohort base "
-     "rate. 94% of cohort tokens that reached $905k went on past $1M, against 95% expected. A base rate, not a "
-     "forecast, not advice. You can also check any mint."),
-    (25, "Method & limitations",
-     "Every rule was pre-registered and git-tagged before any peak was opened, and every deviation is listed. The "
-     "cohort comes from Solana: every pump.fun migrate instruction, read over RPC. Supply comes from "
-     "getTokenSupply. Prices come from CoinGecko's on-chain OHLCV, down to the minute."),
-    (10, "Home, bottom strip",
-     "The $1M Wall. Data by CoinGecko API. Code and pre-registration are linked here."),
+     "This page lists tokens that are right now within 10% below a wall, from the CoinGecko API, next to the cohort "
+     "base rate. A base rate, not a forecast, not advice. You can also check any mint."),
+    (20, "What weakens this",
+     "What weakens this: the bump shows only with the minute-level peak, not with hourly highs or hourly closes. At "
+     "10,000 SOL there is no bump, 1.04. And 205 tokens is 0.6% of the cohort."),
+    (25, "Every test: other levels, USD vs SOL",
+     "Every test is on one page: placebo levels, USD against SOL, pass-through rates and every robustness run. The "
+     "subsample meant to separate $1M from 10,000 SOL was too small to tell, so the pre-registered attribution "
+     "headline reads 'The $1M wall is a myth'."),
+    (20, "Method & limits",
+     "Every rule was git-tagged before any peak was opened, and every deviation is listed. The cohort comes from "
+     "Solana RPC; prices come from CoinGecko's on-chain OHLCV, down to the minute."),
+    (10, "Home: limits, headline and footer",
+     "All eight limits and the pre-registered headline are one click away. Data by CoinGecko API."),
 ]
 
 
@@ -126,8 +125,11 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
             pg = ctx.new_page()
             t_video = time.monotonic()
             pg.goto(url, wait_until="networkidle")
-            pg.wait_for_selector("text=Limits", timeout=60_000)
-            pg.wait_for_timeout(1500)
+            pg.wait_for_selector("[data-testid='stVegaLiteChart']", timeout=60_000)
+            pg.wait_for_timeout(2500)                                   # web fonts and chart drawn
+            pg.evaluate("""() => { const e = document.querySelector('.deck');
+                window.scrollBy(0, e.getBoundingClientRect().top - 24); }""")   # open on the deck + hero chart
+            pg.wait_for_timeout(800)
 
             def nav(label):
                 pg.get_by_test_id("stSidebar").get_by_text(label, exact=True).click()
@@ -152,43 +154,66 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
                 pg.mouse.wheel(0, -20000)
                 pg.wait_for_timeout(300)
 
+            def to(sel, margin=24):
+                pg.evaluate("""([s, m]) => { const e = document.querySelector(s);
+                    window.scrollBy({top: e.getBoundingClientRect().top - m, behavior: 'smooth'}); }""", [sel, margin])
+                pg.wait_for_timeout(900)
+
+            def pick(steps):
+                thumb = pg.locator("[data-testid='stSlider'] [role='slider']").first
+                thumb.focus()
+                for _ in range(abs(steps)):
+                    thumb.press("ArrowRight" if steps > 0 else "ArrowLeft")
+                    pg.wait_for_timeout(250)
+                pg.wait_for_timeout(600)
+                pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+
             T = scene_times()
             t0 = time.monotonic()
-            # 1 home top
+            # 1 opens on the deck and hero chart (scrolled there before t0)
             until(T[0][1])
-            # 2 verdict, box, limits
-            scroll(380, steps=25, pause=80); pg.wait_for_timeout(9000)
-            scroll(420, steps=25, pause=80)
-            until(T[1][1])
-            # 3 chart 1: scroll to it, sweep the mouse across the bars
+            # 2 hero chart: centre it, sweep the mouse across the bars
             chart = pg.locator("[data-testid='stVegaLiteChart']").first
-            chart.scroll_into_view_if_needed()
-            pg.wait_for_timeout(1500)
+            to("[data-testid='stVegaLiteChart']", 60)
             bb = chart.bounding_box()
             if bb:
                 for i in range(60):
-                    pg.mouse.move(bb["x"] + bb["width"] * (0.12 + 0.8 * i / 59), bb["y"] + bb["height"] * 0.55)
+                    pg.mouse.move(bb["x"] + bb["width"] * (0.12 + 0.8 * i / 59), bb["y"] + bb["height"] * 0.6)
                     pg.wait_for_timeout(250)
+            until(T[1][1])
+            # 3 level picker: $1M -> $500k -> $722k -> $5M -> $7.2M -> back to $1M
+            to("[data-testid='stSlider']", 140)
+            for steps, wait in ((-6, 3500), (4, 3500), (6, 3500), (4, 3500), (-8, 2000)):
+                pick(steps); pg.wait_for_timeout(wait)
             until(T[2][1])
-            # 4 placebos
-            top(); nav("Placebo check"); pg.wait_for_timeout(9000); scroll(600, steps=25, pause=100)
-            until(T[3][1])
-            # 5 USD vs SOL
-            top(); nav("USD vs SOL"); pg.wait_for_timeout(7000); scroll(500, steps=25, pause=100)
-            until(T[4][1])
-            # 6 live list, then check a token
-            top(); nav("Near a wall (live)"); pg.wait_for_timeout(9000)
+            # 4 live teaser -> live page, then check a token
+            pg.get_by_role("button", name="Which tokens are near").scroll_into_view_if_needed()
+            pg.wait_for_timeout(1200)
+            pg.get_by_role("button", name="Which tokens are near").click()
+            pg.wait_for_timeout(800)
+            pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+            top(); pg.wait_for_timeout(9000)
             nav("Check a token")
             box = pg.get_by_label("Token mint address")
             box.click(); box.type(mint, delay=25); box.press("Enter")
             pg.wait_for_timeout(1500)
             pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+            until(T[3][1])
+            # 5 what weakens this
+            top(); nav("The $1M Wall"); to(".cards3", 120)
+            until(T[4][1])
+            # 6 every test: other levels, then USD vs SOL
+            top(); nav("Every test"); pg.wait_for_timeout(6000); scroll(450, steps=25, pause=100)
+            pg.wait_for_timeout(3000); top()
+            pg.get_by_role("tab", name="USD vs SOL").click(); pg.wait_for_timeout(1500)
             until(T[5][1])
             # 7 method
-            top(); nav("Method & limitations"); pg.wait_for_timeout(6000); scroll(900, steps=40, pause=150)
+            top(); nav("Method & limits"); pg.wait_for_timeout(5000); scroll(900, steps=40, pause=150)
             until(T[6][1])
-            # 8 home bottom strip
-            top(); nav("The $1M Wall"); scroll(6000, steps=30, pause=60)
+            # 8 home: open the limits expander, show the footer
+            top(); nav("The $1M Wall"); to("[data-testid='stExpander']", 200)
+            pg.get_by_text("All 8 limits").click(); pg.wait_for_timeout(1500)
+            scroll(700, steps=20, pause=60)
             until(T[7][1])
             offset = t0 - t_video
             video = Path(pg.video.path())

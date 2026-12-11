@@ -1,6 +1,8 @@
 # The $1M Wall
 
-**Do Solana tokens really peak just below $1M? We checked 100,000 pump.fun graduates against a plan fixed in advance: a small bump, not a wall.**
+**Do pump.fun tokens top out just under $1M?** A little. About 205 more tokens peaked just under $1M than the trend predicts. But 94.3% of tokens that reached $905k still went past $1M; 95.1% were expected to.
+
+We checked 100,000 Solana pump.fun graduates against one test fixed in advance.
 
 > **Verdict: Weak wall.** Normalised wall ratio at $1M: **1.19** (95% CI 1.08–1.31). At $1M, the 95% interval puts the wall between 1.08× and 1.31×.
 
@@ -93,7 +95,7 @@ uv run python scripts/build_results.py     # estimator -> results/aggregates.jso
 uv run streamlit run app/streamlit_app.py  # app (reads aggregates; live pages need the key in .streamlit/secrets.toml)
 ```
 
-![Placebo check](docs/screenshots/03_placebos.png)
+![Every test: other levels](docs/screenshots/03_every_test.png)
 ![Method and limitations](docs/screenshots/02_method.png)
 
 ## Credits and disclosure

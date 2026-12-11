@@ -52,10 +52,24 @@ def test_home_page_order(R):
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=60).run()
     assert not at.exception
     md = " ".join(m.value for m in at.markdown)
-    assert at.title[0].value == "The $1M Wall"
-    i_verdict, i_bound = md.index("Verdict: Weak wall"), md.index(R["headline"]["bound"])
-    i_chart, i_limits = md.index("A small wall: 1.19×"), md.index("**Limits**")
-    assert i_verdict < i_bound < i_chart < i_limits
-    assert at.info[0].value == BOX
+    assert at.title[0].value == display.H1 == "Do pump.fun tokens top out just under $1M?"
+    deck = display.deck(R)
+    assert deck.startswith("A little. About 205 more tokens peaked just under $1M than the trend predicts.")
+    order = [display.kicker(R), deck, "Pre-registered verdict: Weak wall", "≈205</div>", "#1 of 14",
+             "Normalised bump ratio", "Try another price", "What weakens this", "Which tokens are near"]
+    order[6] = display.other_levels_sentence(R)
+    idx = [md.index(x) if x in md else -1 for x in order[:6]] + [md.index(order[6])]
+    assert -1 not in idx and idx == sorted(idx), idx
+    assert display.kicker(R) == "100,000 SOLANA TOKENS · ONE TEST, FIXED IN ADVANCE"
+    assert "1.19×" in md and "1.08–1.31" in md
+    assert "$722k" in md and "$7.2M" in md and "$5M and $10M show none" in md
+    labels = [e.label for e in at.expander]
+    assert labels == ["All 8 limits", "Pre-registered headline, verbatim"]
+    assert BOX in [m.value for m in at.expander[1].markdown]
+    lim = at.expander[0].markdown[0].value
+    assert all(x in lim for x in display.limits(R)) and len(display.limits(R)) == 8
+    assert not at.info
+    assert [b.label for b in at.button] == ["Which tokens are near $1M right now? →"]
+    assert "only round numbers" not in md
     assert "vanish" not in md and "not about the number" not in md and "Is a Myth" not in md
-    assert not display.banned_words(md)
+    assert not display.banned_words(md + " ".join(lim) + BOX)

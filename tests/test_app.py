@@ -5,12 +5,11 @@ import pytest
 st_testing = pytest.importorskip("streamlit.testing.v1")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from rnw import aggregates, live  # noqa: E402
+from rnw import aggregates, display, live  # noqa: E402
 
 from pathlib import Path
 APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
-PAGES = ["The $1M Wall", "Placebo check", "USD vs SOL", "Pass-through rates", "Robustness", "Near a wall (live)",
-         "Check a token", "Method & limitations"]
+PAGES = ["The $1M Wall", "Near a wall (live)", "Check a token", "Every test", "Method & limits"]
 
 
 @pytest.fixture(autouse=True)
@@ -32,8 +31,7 @@ def run(page, secrets=None, mint=None):
 
 
 def text(at):
-    return " ".join(m.value for m in at.markdown) + " " + " ".join(c.value for c in at.caption) + \
-        " " + " ".join(i.value for i in at.info)
+    return " ".join(m.value for m in at.markdown) + " " + " ".join(c.value for c in at.caption)
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -41,36 +39,61 @@ def test_every_page_renders(page):
     at = run(page)
     t = text(at)
     assert "CoinGecko API" in t                     # attribution on every page
+    assert not at.info and not display.banned_words(t)   # no st.info boxes; no banned words
     _, is_real = aggregates.load()
     if is_real:                                     # committed final results: no synthetic banner anywhere
         assert "SYNTHETIC" not in t
-    elif page not in ("Method & limitations",):
+    elif page not in ("Method & limits",):
         assert "SYNTHETIC" in t or page in ("Near a wall (live)", "Check a token")
 
 
 def test_home_shows_headline_number_and_endpoint():
     at = run("The $1M Wall")
     t = text(at)
-    assert "normalised wall ratio" in t and "Endpoint:" in t and "prereg-v1" in t
+    assert "Normalised bump ratio" in t and "Endpoint:" in t and "prereg-v1" in t
+
+
+def test_every_test_page_has_four_tabs():
+    at = run("Every test")
+    assert [t.label for t in at.tabs] == ["Other levels", "USD vs SOL", "Pass-through", "Robustness"]
+
+
+def test_level_picker_readout():
+    R, _ = aggregates.load()
+    at = run("The $1M Wall")
+    levels = display.levels(R)
+    assert at.select_slider(key="level_pick").options == [display.money(r["T"]) for r in levels]
+    for r in (levels[0], levels[-1]):
+        at.select_slider(key="level_pick").set_value(r["T"]).run()
+        assert not at.exception
+        t = text(at)
+        assert f"{display.bump_word(r)}</b> at {display.money(r['T'])}" in t and f"{r['W']:.2f}×" in t
+
+
+def test_live_teaser_navigates():
+    at = run("The $1M Wall")
+    at.button[0].click().run()
+    assert at.sidebar.radio(key="page").value == "Near a wall (live)" and "Live list is off right now" in text(at)
 
 
 def test_live_page_falls_back_without_key():
     at = run("Near a wall (live)")
     t = text(at)
-    assert "Live data unavailable" in t and "Static results only" not in t.replace("static results only", "")
+    pt = aggregates.load()[0]["primary"]["pass_through"]
+    assert "Live list is off right now" in t and f"{pt['rate']:.1%}" in t and "Endpoint when on:" in t
     assert "not a forecast, not advice" in t
 
 
 def test_check_token_falls_back_without_key():
     at = run("Check a token", mint="So11111111111111111111111111111111111111112")
-    assert "unavailable" in text(at)
+    assert "Live lookup is off right now" in text(at)
 
 
 def test_live_page_with_key_uses_live_rows(monkeypatch):
     monkeypatch.setattr(live, "near_wall", lambda key: [
         {"wall": "$1M", "token": "TEST", "pool": "P", "fdv_usd": 950_000.0, "gap_to_wall_pct": 5.3, "vol_24h_usd": 1e5}])
     at = run("Near a wall (live)", secrets={"COINGECKO_API_KEY": "test-not-a-real-key"})
-    assert len(at.dataframe) == 1 and "Live data unavailable" not in text(at)
+    assert len(at.dataframe) == 1 and "Live list is off right now" not in text(at)
 
 
 def test_get_key_fallbacks():

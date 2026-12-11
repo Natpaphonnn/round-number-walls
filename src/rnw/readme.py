@@ -31,6 +31,8 @@ def values(R: dict, live_url: str | None = None) -> dict:
         "HEADLINE_SENTENCE": R["headline"]["sentence"],
         "BOUND": R["headline"].get("bound"),
         "CHART_TITLE": display.chart_title(R),
+        "H1": display.H1,
+        "DECK": display.deck(R) if R.get("primary", {}).get("pass_through") else None,
         "VERDICT": lead.get("verdict") + (" (pooled estimate, pre-registered low-n lead)" if lead is not P else ""),
         "W": f"{P['W']:.2f}", "CI": _ci(P),
         "N_TOKENS": f"{c['n_eligible']:,}" if "n_eligible" in c else None,

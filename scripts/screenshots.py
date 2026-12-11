@@ -15,8 +15,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from rnw import aggregates  # noqa: E402
 
 # (file, sidebar page, crop): crop "limits" = from the top through the Limits box; None = whole page
-SHOTS = [("01_headline.png", "The $1M Wall", "limits"), ("02_method.png", "Method & limitations", None),
-         ("03_placebos.png", "Placebo check", None)]
+# (file, sidebar page, crop): "chart1" = from the top through the hero chart; None = whole page
+SHOTS = [("01_headline.png", "The $1M Wall", "chart1"), ("02_method.png", "Method & limits", None),
+         ("03_every_test.png", "Every test", None)]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=str(ROOT / "docs" / "screenshots"))
@@ -56,13 +57,14 @@ try:
             pg.wait_for_timeout(3000)
             pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
             main = pg.get_by_test_id("stMain").bounding_box()
-            if crop == "limits":
-                box = pg.locator("[data-testid='stLayoutWrapper']", has_text="Limits").first.bounding_box()
-                bottom = box["y"] + box["height"] + 10
+            if crop == "chart1":
+                box = pg.locator("[data-testid='stVegaLiteChart']").first.bounding_box()
+                bottom = box["y"] + box["height"] + 12
             else:   # bottom of the last element in the main column
                 bottom = pg.evaluate("""() => Math.max(...[...document.querySelectorAll(
                     "[data-testid='stMain'] [data-testid='stElementContainer']")].map(e => e.getBoundingClientRect().bottom))""") + 32
-            top = max(0, pg.locator("h1, h2").first.bounding_box()["y"] - 40)      # skip the empty header band
+            pg.wait_for_timeout(1500)                                                 # web fonts
+            top = max(0, pg.locator(".kicker, h1, h2").first.bounding_box()["y"] - 40)      # skip the empty header band
             pg.screenshot(path=str(out / fname), clip={"x": main["x"], "y": top, "width": main["width"], "height": bottom - top})
             print("saved", out / fname)
         b.close()

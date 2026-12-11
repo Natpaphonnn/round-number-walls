@@ -14,7 +14,7 @@ https://github.com/Natpaphonnn/round-number-walls
 (after deploy/post: upload notes/release_assets/demo_clip_captions.mp4, 2:55)
 
 ## 5. Project name + one-line pitch *
-The $1M Wall: Do Solana tokens really peak just below $1M? We checked 100,000 pump.fun graduates against a plan fixed in advance: a small bump, not a wall.
+The $1M Wall: Do pump.fun tokens top out just under $1M? A little. About 205 more tokens peaked just under $1M than the trend predicts. But 94.3% of tokens that reached $905k still went past $1M; 95.1% were expected to. One test, fixed in advance, on 100,000 Solana tokens.
 
 ## 6. CoinGecko API role *
 CoinGecko data is the measurement itself. We priced 99,998 pump.fun graduates (Aug–Oct 2026) from CoinGecko's on-chain pool OHLCV. Daily candles screen every pool. For tokens that traded above $250k, a branch-and-bound search over hourly and minute candles finds the highest 1-minute close with at least $500 traded. That peak, times on-chain supply, is each token's peak market cap. Hourly SOL/USD from /coins/solana/market_chart/range converts each peak to SOL, which lets us test $1M against 10,000 SOL. The megafilter screener and trade-history sampling serve as coverage checks. In the app, megafilter lists tokens near a round level right now, and /onchain/networks/solana/tokens/{mint} powers "Check a token". In total the analysis used 205,113 calls, all logged. Only derived aggregates are committed, never raw CoinGecko data.

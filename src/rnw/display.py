@@ -115,9 +115,75 @@ def as_generated(R) -> dict:
     return {k: H.get(k) for k in ("title", "kicker", "sentence", "chart_title")}
 
 
-BANNED = ("real", "resistance", "stall")
+BANNED = ("real", "really", "resistance", "stall")
 
 
 def banned_words(text: str) -> list[str]:
     import re
     return [w for w in BANNED if re.search(rf"\b{w}\b", text, flags=re.I)]
+
+
+# ---------------- home-page framing (redesign, 12 Dec): numbers read from aggregates ----------------
+H1 = "Do pump.fun tokens top out just under $1M?"
+
+
+def money(v: float) -> str:
+    return f"${v / 1e6:.3g}M" if v >= 1e6 else f"${v / 1e3:.0f}k"
+
+
+def reach_level(T: float) -> float:
+    """Pass-through base: tokens whose peak reached T·e^-0.10 (prereg §5.7; ≈ 0.905 T)."""
+    return T * math.exp(-0.10)
+
+
+def kicker(R) -> str:
+    n = int(round(R["cohort"]["n_pools"], -3))
+    return f"{n:,} SOLANA TOKENS · ONE TEST, FIXED IN ADVANCE"
+
+
+def deck(R) -> str:
+    P = R["primary"]
+    pt, T = P["pass_through"], money(P["T"])
+    return (f"A little. About {P['b']:.0f} more tokens peaked just under {T} than the trend predicts. "
+            f"But {pt['rate']:.1%} of tokens that reached {money(reach_level(P['T']))} still went past {T}; "
+            f"{pt['cf_rate']:.1%} were expected to.")
+
+
+def bump_word(r) -> str:
+    lo, hi = r["ci"]
+    return "Bump" if lo > 1 else "Dip" if hi < 1 else "No bump"
+
+
+def levels(R) -> list[dict]:
+    """Primary + family + placebos that have W, sorted by level."""
+    P = R["primary"]
+    out = [{**P, "kind": "$1M"}] + [{**f, "kind": "round"} for f in R["family"] if "W" in f] + \
+          [{**p, "kind": "placebo"} for p in R["placebos"] if "W" in p]
+    return sorted(out, key=lambda r: r["T"])
+
+
+def other_levels_sentence(R) -> str:
+    fam = [f for f in R["family"] if "W" in f]
+    same = [f for f in fam if bump_word(f) == "Bump"]
+    none = [f for f in fam if bump_word(f) == "No bump"]
+    plc = [p for p in R["placebos"] if p.get("counted")]
+    up = [p for p in plc if bump_word(p) == "Bump"]
+    down = [p for p in plc if bump_word(p) == "Dip"]
+    parts = []
+    if same:
+        parts.append(" and ".join(money(f["T"]) for f in same) + " "
+                     + ("shows" if len(same) == 1 else "show") + " a similar bump ("
+                     + ", ".join(f"{f['W']:.2f}×" for f in same) + ")")
+    if none:
+        parts.append(" and ".join(money(f["T"]) for f in none) + " show none ("
+                     + ", ".join(f"{f['W']:.2f}×" for f in none) + ")")
+    s = "; ".join(parts) + "."
+    def names(rs):
+        return " and ".join(money(r["T"]) for r in rs)
+
+    def ws(rs):
+        return ", ".join(f"{r['W']:.2f}×" for r in rs)
+    if up:
+        s += f" Round numbers are not the only levels with a bump: ordinary levels {names(up)} also bump ({ws(up)})"
+        s += f", and {names(down)} dip ({ws(down)})." if down else "."
+    return s[0].upper() + s[1:]
