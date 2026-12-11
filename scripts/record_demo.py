@@ -20,6 +20,7 @@ from rnw import aggregates, config  # noqa: E402
 OUT = ROOT / "notes" / "release_assets"
 W, H = 1280, 800
 FONT = "/System/Library/Fonts/Helvetica.ttc"
+LEAD_IN, GAP = 1.0, 0.2
 
 # (seconds, screen, voiceover line). Reviewed numbers only (FABLE results review Q2/Q3).
 SCENES = [
@@ -42,8 +43,8 @@ SCENES = [
      "$1M was also about 10,000 SOL. At 10,000 SOL there is no excess: 1.04. And the bump shows only with the "
      "minute-level peak, not with hourly highs or hourly closes."),
     (25, "Near a wall (live), then Check a token",
-     "This page is live from the CoinGecko API: tokens right now within 10% of a wall, next to the historical "
-     "pass-through rate. 94% of tokens that reach $905k go on past $1M, against 95% expected. A base rate, not a "
+     "This page is live from the CoinGecko API: tokens right now within 10% below a wall, next to the cohort base "
+     "rate. 94% of cohort tokens that reached $905k went on past $1M, against 95% expected. A base rate, not a "
      "forecast, not advice. You can also check any mint."),
     (25, "Method & limitations",
      "Every rule was pre-registered and git-tagged before any peak was opened, and every deviation is listed. The "
@@ -72,10 +73,11 @@ def captions():
     for a, b, _, line in scene_times():
         chunks = textwrap.wrap(line, 84, break_long_words=False)
         chunks = [" ".join(chunks[i:i + 2]) for i in range(0, len(chunks), 2)]
-        total, t = sum(len(c) for c in chunks), a
+        a2 = a + LEAD_IN if a > 0 else a          # page changes at scene starts: caption waits for the new page
+        total, t = sum(len(c) for c in chunks), a2
         for c in chunks:
-            d = (b - a) * len(c) / total
-            caps.append((t, t + d, c))
+            d = (b - a2) * len(c) / total
+            caps.append((t, t + d - GAP, c))      # small gap: never two captions on screen at once
             t += d
     return caps
 
@@ -131,6 +133,8 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
                 pg.get_by_test_id("stSidebar").get_by_text(label, exact=True).click()
                 pg.wait_for_timeout(800)
                 pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+                pg.wait_for_selector("[data-testid='stMain'] h1, [data-testid='stMain'] h2", timeout=60_000)
+                pg.wait_for_timeout(1200)          # let the new page settle: no blank or half-drawn frame
 
             def scroll(total, steps=20, pause=60):
                 pg.mouse.move(W * 0.6, H * 0.5)

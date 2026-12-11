@@ -42,7 +42,7 @@ def test_readme_top_and_no_generated_strings():
     t = (ROOT / "README.md").read_text()
     top = t[: t.index("## What we found")]
     assert "Verdict: Weak wall" in top and BOX in top and "**Limits**" in top
-    assert "We fixed the test in advance, then priced 99,998 pump.fun graduates" in top
+    assert "We fixed the test in advance, then screened 99,998 pump.fun graduates from Aug–Oct 2026 with CoinGecko daily candles; the 32,918 that traded above $250k were priced to the minute." in top
     assert "vanish" not in t and "not about the number" not in t and "Wall Is a Myth" not in t
     assert not display.banned_words(t.replace("wall is real", ""))     # prereg §7 row names are not in README
 

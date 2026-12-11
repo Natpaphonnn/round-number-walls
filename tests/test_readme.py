@@ -37,7 +37,7 @@ def test_missing_value_keeps_placeholder():
 def test_template_has_required_sections():
     t = (ROOT / "README.template.md").read_text()
     for s in ("How CoinGecko API is used", "How Solana is used", "prereg-v1.1", "Limitations",
-              "Built from 1 Dec 2026", "AI assistance", "separate, unrelated entry to the Trading track",
+              "Built 9–11 Dec 2026", "AI assistance", "separate, unrelated entry to the Trading track",
               "Data by [CoinGecko API]"):
         assert s in t, s
 
@@ -55,3 +55,13 @@ def test_demo_and_thread_drafts_exist_with_slots():
             assert "{{RESULT_" not in body, name
             assert not display.banned_words(body), (name, display.banned_words(body))
             assert "vanish" not in body and "not about the number" not in body, name
+
+
+def test_x_posts_fit_280_chars():
+    import re
+    thread = (ROOT / "notes" / "X_THREAD.md").read_text()
+    posts = re.split(r"\*\*\d/5\*\*[^\n]*\n", thread)[1:]
+    assert len(posts) == 5
+    for i, p in enumerate(posts, 1):
+        n = len(re.sub(r"https?://\S+|\{\{[A-Z_]+\}\}", "x" * 23, p.strip()))   # X counts every link as 23
+        assert n <= 280, (i, n)

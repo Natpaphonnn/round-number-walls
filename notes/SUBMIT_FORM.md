@@ -26,13 +26,13 @@ The cohort comes straight from Solana. We read every pump.fun migrate and migrat
 @natpaphon_nat
 
 ## 9. Feedback
-- Minute-level pool OHLCV made this project possible. With hourly candles alone the result changes: 1.06× with hourly highs and 0.89× with hourly closes, against 1.19× with minute closes. So the granularity really matters for questions like this.
+- Minute-level pool OHLCV let us define the peak as a traded close with a volume floor. The result depends on that definition: 1.19× with minute closes, 1.06× with hourly highs, 0.89× with hourly closes. We can't say candle size alone causes the difference.
 - The megafilter screener is great for live lists but is not a historical index: it found only about 6% of the on-chain graduates whose screened peak fell between $500k and $2M. A way to list pools by DEX and creation date would make cohort studies easier.
 - Pool OHLCV gives prices but not supply, so every market cap needed a Solana RPC call. A supply field on on-chain token or pool endpoints would help.
 - A small number of pools (22 of 100,020) returned no daily data.
 
 ## 10. Anything Else
-- **AI disclosure:** this project was built with AI coding agents (Claude Code), with an AI reviewer checking the plan and results. Nat set the question and made the decisions.
+- **AI assistance:** AI coding agents (Claude Code) wrote the code, the pre-registration text and these write-ups, and an AI reviewer checked the plan and the results. Nat set the question and made the decisions. All results come from the code in this repo.
 - **Pre-registration:** the analysis was pre-registered and git-tagged (prereg-v1 to prereg-v1.4) before any peak was opened. All results in the app, README and video come from one run of that analysis; cohort and call counts come from the logged data collection.
 - **Deviations:** listed in the README and notes/prereg.md:
   - the CoinGecko call cap was raised from 150k to 215k mid-run;

@@ -1,8 +1,8 @@
 # X post + thread draft (post from Nat's account after submission)
-Post 1 is FABLE's reviewed text (results review Q2), verbatim. Attach `docs/screenshots/01_headline.png` to post 1 and `03_placebos.png` to post 3. Fill the two links after deploy. Each post is ≤ 280 characters.
+Post 1 adapts FABLE's reviewed X post (results review Q2) to fit 280 characters with the @coingecko_api and @superteam tags; it is no longer verbatim. Attach `docs/screenshots/01_headline.png` to post 1 and `03_placebos.png` to post 3. Fill the live-app link after deploy. Each post is ≤ 280 characters (URLs count as 23; checked by tests/test_readme.py).
 
 **1/5** (the X post)
-Do Solana tokens peak just below $1M? We fixed the test in advance, then checked 100k pump.fun graduates with CoinGecko minute data. Result: a weak wall. 1.19× more peaks just under $1M than expected (CI 1.08–1.31), not visible with hourly peaks. 94% still pass $1M.
+Do Solana tokens peak just below $1M? Test fixed in advance, run on 100k pump.fun graduates with @coingecko_api minute data: a weak wall. 1.19× more peaks just under $1M than expected (CI 1.08–1.31), not visible with hourly peaks. 94% that reached $905k passed $1M. @superteam
 
 **2/5**
 Why not just compare below vs above $1M? Market caps fall steeply, so there are always more tokens just below ANY level.

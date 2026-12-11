@@ -43,6 +43,9 @@ P = R["primary"]
 LEAD = R["pooled"] if R.get("lead") == "pooled" and R.get("pooled") else P
 
 
+BASE_RATE_CAVEAT = "This describes past all-time highs. It says nothing about where this token goes next."
+
+
 def money(v):
     return f"${v/1e6:.3g}M" if v >= 1e6 else f"${v/1e3:.0f}k"
 
@@ -159,7 +162,7 @@ def page_robust():
     st.header("Robustness")
     st.write("Every pre-registered robustness run (prereg §9), the roundness tiers (§5.6), the density test (§5.7), "
              "a supply check (nominal 1B supply) and a capped-search check, all at $1M unless noted. "
-             "None of them changes the headline verdict.")
+             "None of them is used to set the verdict. Two (hourly high, hourly close) do not show the excess.")
     rob = R.get("robustness") or {}
 
     def shown(r):
@@ -171,7 +174,9 @@ def page_robust():
              "note": ("too few tokens" if r.get("too_few_tokens") else r.get("not_run") or r.get("error") or "")}
             for k, r in rob.items()]
     st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.caption("W = 1 means no wall. Rows with fewer than 100 tokens per side show 'too few tokens'. Tiers pool ln W "
+    st.caption("W = 1 means no wall. Rows with fewer than 100 tokens per side show 'too few tokens'. The ±0.8 "
+               "fit-window row is identical to the primary by construction and is not counted in the sentence below. "
+               "Tiers pool ln W "
                "across levels (inverse-variance); tier CIs treat levels as independent, but placebo levels share "
                "tokens, so those CIs are too narrow. The density test compares the density just below and just "
                "above $1M (local linear, bandwidth 0.30).")
@@ -245,8 +250,9 @@ def page_sol():
     synth_banner()
     S = R["sol"]
     st.header("USD vs SOL")
-    st.write("A wall could sit at $1M or at 10,000 SOL — the same place when SOL ≈ $100. SOL moved between "
-             "about $54 and $124 while these tokens peaked, which lets the two be told apart.")
+    st.write("A wall could sit at $1M or at 10,000 SOL — the same place when SOL ≈ $100. "
+             f"SOL's price at peak times varied (p90/p10 = {S['solusd_p90_over_p10']:.2f}×), which gives some "
+             "separation between the two.")
     rows = [("$1M, all tokens (primary)", P), ("10,000 SOL, all tokens", S["secondary_10k"])]
     for lab, key in (("R3 bounds", "r3"), ("strict bounds", "strict")):
         c = S["clean"].get(key, {})
@@ -255,7 +261,9 @@ def page_sol():
     def ci_label(r, primary):
         if primary:
             return r["verdict"]
-        if r.get("verdict_reported") == "Not separable":
+        if r.get("n_min_side", 0) < 200:
+            return "below the 200-per-side floor (does not count)"
+        if str(r.get("verdict_reported", "")).lower() == "not separable":   # est.clean_subsample_verdict: lowercase
             return "not separable (strict bounds disagree)"
         lo, hi = r["ci"]
         return "excess below (CI > 1)" if lo > 1 else "deficit below (CI < 1)" if hi < 1 else "no clear excess"
@@ -328,13 +336,13 @@ def page_live():
         return
     df = pd.DataFrame(rows)
     rates = {"$1M": P["pass_through"]} | {money(f["T"]): f.get("pass_through") for f in R["family"]}
-    df["historical pass-through"] = df.wall.map(lambda w: f"{rates[w]['rate']:.0%} ({rates[w]['lo']:.0%}–{rates[w]['hi']:.0%})"
+    df["cohort base rate"] = df.wall.map(lambda w: f"{rates[w]['rate']:.0%} ({rates[w]['lo']:.0%}–{rates[w]['hi']:.0%})"
                                                 if rates.get(w) else "")
     st.dataframe(df, hide_index=True, use_container_width=True,
                  column_config={"fdv_usd": st.column_config.NumberColumn("market cap (USD)", format="$%.0f"),
                                 "gap_to_wall_pct": st.column_config.NumberColumn("gap to wall", format="%.1f%%")})
     st.caption("PumpSwap tokens whose market cap (price × total supply) is within 10% below a wall; top 20 per wall "
-               "by 24h volume; refreshed at most every 5 minutes.")
+               f"by 24h volume; refreshed at most every 5 minutes. {BASE_RATE_CAVEAT}")
     endpoint("live")
     bottom_strip()
 
@@ -370,14 +378,18 @@ def page_check():
         name, T = nw
         rate = P["pass_through"] if name == "$1M" else next((f.get("pass_through") for f in R["family"] if money(f["T"]) == name), None)
         st.write(f"Next wall: **{name}**, {100 * (T / d['mcap_usd'] - 1):.1f}% above.")
-        if rate:
-            st.write(f"Historical pass-through at {name}: {rate['rate']:.0%} (95% CI {rate['lo']:.0%}–{rate['hi']:.0%}).")
+        if rate and d["mcap_usd"] >= 0.905 * T:      # base rate only for tokens already past ~0.905 × wall
+            st.write(f"In the Aug–Oct 2026 cohort, {rate['rate']:.0%} of tokens whose all-time high reached "
+                     f"{money(0.905 * T)} also had an all-time high above {name} (95% CI {rate['lo']:.0%}–"
+                     f"{rate['hi']:.0%}). {BASE_RATE_CAVEAT}")
     st.caption("Base rate, not a forecast, not advice.")
     endpoint("check")
     bottom_strip()
 
 
 def page_method():
+    N_PLC_COUNTED = sum(1 for p in R["placebos"] if p.get("counted"))
+    N_PLC_UNFIT = sum(1 for p in R["placebos"] if "error" in p)
     st.header("Method & limitations")
     st.markdown(f"""
 **Pre-registered** before any peak was looked at: [`prereg-v1`]({REPO}/tree/prereg-v1) and amendments
@@ -396,7 +408,7 @@ last 14 days, or now ≥50% below it).
 
 **Estimator.** Counts of peaks in 5% bins of log market cap; a smooth cubic fitted away from $1M gives the
 counterfactual; the headline compares just-below/just-above $1M with what the curve predicts. 2,000 bootstrap
-resamples of tokens clustered by launch day. Checks: 16 placebo levels, $500k/$5M/$10M (Holm), SOL-denominated version.
+resamples of tokens clustered by launch day. Checks: {N_PLC_COUNTED} placebo levels ({N_PLC_UNFIT} more could not be fitted), $500k/$5M/$10M (Holm), SOL-denominated version.
 
 **Limitations.**
 - Market cap is price × *total* supply (as trading screens show it), measured at the snapshot, not at the peak.
