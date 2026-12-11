@@ -289,9 +289,9 @@ def page_pass():
     st.write("Of tokens that got within ~10% of a level, how many went on to reach it? Base rates, with 95% Wilson "
              "intervals — not forecasts.")
     pt = P["pass_through"]
-    st.metric("At $1M: reached $1M after reaching $905k", f"{pt['rate']:.0%}",
-              help=f"{pt['k']:,} of {pt['n']:,} tokens; 95% CI {pt['lo']:.0%}–{pt['hi']:.0%}")
-    st.caption(f"95% CI {pt['lo']:.0%}–{pt['hi']:.0%} · rate implied by the smooth curve (no wall): {pt['cf_rate']:.0%}")
+    st.metric("At $1M: reached $1M after reaching $905k", f"{pt['rate']:.1%}",
+              help=f"{pt['k']:,} of {pt['n']:,} tokens; 95% CI {pt['lo']:.1%}–{pt['hi']:.1%}")
+    st.caption(f"95% CI {pt['lo']:.1%}–{pt['hi']:.1%} · rate implied by the smooth curve (no wall): {pt['cf_rate']:.1%}")
     near = sorted([r for r in R["placebos"] if r.get("counted")], key=lambda r: abs(np.log(r["T"] / 1e6)))[:10]
     rows = [{"level": "$1M", **pt}] + [{"level": money(r["T"]), **r["pass_through"]} for r in near] + \
            [{"level": money(f["T"]), **f["pass_through"]} for f in R["family"] if "pass_through" in f]
@@ -336,7 +336,7 @@ def page_live():
         return
     df = pd.DataFrame(rows)
     rates = {"$1M": P["pass_through"]} | {money(f["T"]): f.get("pass_through") for f in R["family"]}
-    df["cohort base rate"] = df.wall.map(lambda w: f"{rates[w]['rate']:.0%} ({rates[w]['lo']:.0%}–{rates[w]['hi']:.0%})"
+    df["cohort base rate"] = df.wall.map(lambda w: f"{rates[w]['rate']:.1%} ({rates[w]['lo']:.1%}–{rates[w]['hi']:.1%})"
                                                 if rates.get(w) else "")
     st.dataframe(df, hide_index=True, use_container_width=True,
                  column_config={"fdv_usd": st.column_config.NumberColumn("market cap (USD)", format="$%.0f"),
@@ -349,8 +349,8 @@ def page_live():
 
 def page_pass_static():
     pt = P["pass_through"]
-    st.write(f"Historically, {pt['rate']:.0%} of tokens that reached ~$905k went on to reach $1M "
-             f"(95% CI {pt['lo']:.0%}–{pt['hi']:.0%}).")
+    st.write(f"Historically, {pt['rate']:.1%} of tokens that reached ~$905k went on to reach $1M "
+             f"(95% CI {pt['lo']:.1%}–{pt['hi']:.1%}).")
 
 
 def page_check():
@@ -379,9 +379,9 @@ def page_check():
         rate = P["pass_through"] if name == "$1M" else next((f.get("pass_through") for f in R["family"] if money(f["T"]) == name), None)
         st.write(f"Next wall: **{name}**, {100 * (T / d['mcap_usd'] - 1):.1f}% above.")
         if rate and d["mcap_usd"] >= 0.905 * T:      # base rate only for tokens already past ~0.905 × wall
-            st.write(f"In the Aug–Oct 2026 cohort, {rate['rate']:.0%} of tokens whose all-time high reached "
-                     f"{money(0.905 * T)} also had an all-time high above {name} (95% CI {rate['lo']:.0%}–"
-                     f"{rate['hi']:.0%}). {BASE_RATE_CAVEAT}")
+            st.write(f"In the Aug–Oct 2026 cohort, {rate['rate']:.1%} of tokens whose all-time high reached "
+                     f"{money(0.905 * T)} also had an all-time high above {name} (95% CI {rate['lo']:.1%}–"
+                     f"{rate['hi']:.1%}). {BASE_RATE_CAVEAT}")
     st.caption("Base rate, not a forecast, not advice.")
     endpoint("check")
     bottom_strip()

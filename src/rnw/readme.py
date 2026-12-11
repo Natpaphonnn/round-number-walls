@@ -41,7 +41,7 @@ def values(R: dict, live_url: str | None = None) -> dict:
         "SOL_ATTRIBUTION": ATTR_TEXT.get(R.get("sol", {}).get("attribution")) or display.attribution_box(R),
         "ATTRIBUTION_BOX": display.attribution_box(R) or "",
         "LIMITS": "\n".join(f"- {x}" for x in display.limits(R)) if R.get("robustness") else None,
-        "PASS_THROUGH": f"{pt['rate']:.0%} (95% CI {pt['lo']:.0%}–{pt['hi']:.0%}; {pt['k']:,} of {pt['n']:,})" if pt else None,
+        "PASS_THROUGH": f"{pt['rate']:.1%} (95% CI {pt['lo']:.1%}–{pt['hi']:.1%}; {pt['k']:,} of {pt['n']:,})" if pt else None,
         "COVERAGE": cov,
         "COHORT_SOURCE": c.get("source"),
         "SNAPSHOT": c.get("snapshot_utc"),

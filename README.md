@@ -27,7 +27,7 @@ We fixed the test in advance, then screened 99,998 pump.fun graduates from Aug�
 - **$1M:** W = 1.19 (95% CI 1.08–1.31). Among $1M and the placebo levels with at least 100 tokens per side, $1M ranks #1 of 14 (ranked on z = ln W / SE).
 - **Other round levels** ($500k, $5M, $10M, Holm-adjusted): $500k → W = 1.19 (1.06–1.34), Weak wall; $5M → W = 0.99 (0.82–1.19), Not enough tokens to tell; $10M → W = 1.04 (0.85–1.26), Not enough tokens to tell
 - **USD or SOL?** Pre-registered attribution headline (§7, 'neither'): 'The $1M wall is a myth.' The excess was not confirmed where $1M and 10,000 SOL are far apart (1.08×, 0.93–1.25, 322 tokens per side: too few to tell), and there is none at 10,000 SOL (1.04×, 0.95–1.14).
-- **Pass-through:** of tokens that reached about $905k, 94% (95% CI 94%–95%; 15,059 of 15,973) went on to reach $1M. This is a base rate, not a forecast.
+- **Pass-through:** of tokens that reached about $905k, 94.3% (95% CI 93.9%–94.6%; 15,059 of 15,973) went on to reach $1M. This is a base rate, not a forecast.
 - **Coverage:** of the on-chain graduates whose screened peak fell in $500k–$2M, the trade-sampling + screener lists found 34% (trades 34%, screener 6%; n = 12,950).
 
 Why the headline is the *normalised* ratio: peak market caps fall steeply with size, so even with no wall more tokens peak just below any level than just above it. A raw ratio of about 1.1–1.3 is expected by chance. W divides the observed below/above ratio by the ratio a smooth curve predicts, so W = 1 means no wall.
