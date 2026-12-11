@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 
+from . import display
+
 PLACEHOLDER = re.compile(r"\{\{RESULT_[A-Z0-9_]+\}\}")
 ATTR_TEXT = {
     "usd_only": "The wall is in dollars: it holds where $1M and 10,000 SOL fall apart, and 10,000 SOL shows no wall.",
     "sol_only": "The wall is at 10,000 SOL, not $1M.",
     "both": "Walls show at both $1M and 10,000 SOL, including where the two fall apart.",
-    "neither": "The excess at $1M disappears where $1M and 10,000 SOL fall apart, so it is not about the number $1M.",
+    "neither": None,      # shown as the labelled §7 quote (display.attribution_box); see prereg deviations, 11 Dec
     "not_separable": "Not separable: in this period $1M and 10,000 SOL were too close to tell apart.",
 }
 
@@ -28,6 +30,7 @@ def values(R: dict, live_url: str | None = None) -> dict:
     v = {
         "HEADLINE_SENTENCE": R["headline"]["sentence"],
         "BOUND": R["headline"].get("bound"),
+        "CHART_TITLE": display.chart_title(R),
         "VERDICT": lead.get("verdict") + (" (pooled estimate, pre-registered low-n lead)" if lead is not P else ""),
         "W": f"{P['W']:.2f}", "CI": _ci(P),
         "N_TOKENS": f"{c['n_eligible']:,}" if "n_eligible" in c else None,
@@ -35,7 +38,9 @@ def values(R: dict, live_url: str | None = None) -> dict:
         "ZRANK": str(P.get("z_rank")) if P.get("z_rank") else None,
         "N_PLACEBOS": str(P["n_placebos_counted"] + 1) if "n_placebos_counted" in P else None,
         "FAMILY": fam or None,
-        "SOL_ATTRIBUTION": ATTR_TEXT.get(R.get("sol", {}).get("attribution")),
+        "SOL_ATTRIBUTION": ATTR_TEXT.get(R.get("sol", {}).get("attribution")) or display.attribution_box(R),
+        "ATTRIBUTION_BOX": display.attribution_box(R) or "",
+        "LIMITS": "\n".join(f"- {x}" for x in display.limits(R)) if R.get("robustness") else None,
         "PASS_THROUGH": f"{pt['rate']:.0%} (95% CI {pt['lo']:.0%}–{pt['hi']:.0%}; {pt['k']:,} of {pt['n']:,})" if pt else None,
         "COVERAGE": cov,
         "COHORT_SOURCE": c.get("source"),

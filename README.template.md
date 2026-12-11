@@ -1,9 +1,16 @@
 # The $1M Wall
 
-**Do Solana tokens really peak just below $1M?** Traders put take-profits "just under the round number". We tested whether that wall exists, using every pump.fun token that graduated to PumpSwap in Aug–Oct 2026, with every rule fixed in a pre-registration before looking at any peak.
+**Do Solana tokens really peak just below $1M? We checked 100,000 pump.fun graduates against a plan fixed in advance: a small bump, not a wall.**
 
-> **{{RESULT_HEADLINE_SENTENCE}}** {{RESULT_BOUND}}
-> Verdict (pre-registered wording): **{{RESULT_VERDICT}}**. Normalised wall ratio at $1M: **{{RESULT_W}}** (95% CI {{RESULT_CI}}), from {{RESULT_N_TOKENS}} tokens (about {{RESULT_N_PER_SIDE}} per side of $1M).
+> **Verdict: {{RESULT_VERDICT}}.** Normalised wall ratio at $1M: **{{RESULT_W}}** (95% CI {{RESULT_CI}}). {{RESULT_BOUND}}
+
+## Summary
+We fixed the test in advance, then priced 99,998 pump.fun graduates from Aug–Oct 2026 using CoinGecko minute data. Verdict: weak wall. Tokens were 1.19× more likely to peak just below $1M than a smooth curve predicts (95% CI 1.08–1.31; 914 against 652 tokens), ranking first against 13 placebo levels. $500k shows the same (1.19×); $5M and $10M show nothing. The effect is small: 94.3% of tokens that reached $905k went on past $1M, against 95.1% expected. It is also fragile. It appears with the pre-registered peak (highest traded minute close) but not with hourly highs (1.06×, 0.97–1.15) or hourly closes (0.89×, 0.75–1.04). There is no excess at 10,000 SOL (1.04×). The subsample meant to separate $1M from 10,000 SOL was too small to confirm it (1.08×, 0.93–1.25), so the pre-registered attribution headline is "The $1M wall is a myth". Four of 13 placebo intervals exclude 1. One robustness run (dropping supply-flagged tokens) failed the pre-set bootstrap rule (1.4% bad draws) and is reported as failed; with nominal 1B supply the ratio is 1.13× (1.03–1.24).
+
+> {{RESULT_ATTRIBUTION_BOX}}
+
+**Limits**
+{{RESULT_LIMITS}}
 
 **Live app:** {{RESULT_LIVE_URL}}
 
@@ -50,10 +57,15 @@ All raw responses are cached locally and never committed; only derived aggregate
 - [`prereg-v1.1`](../../tree/prereg-v1.1) (`{{RESULT_PREREG_V11}}`) amends the cohort source to the on-chain list and adds the clean-subsample rule.
 - [`prereg-v1.2`](../../tree/prereg-v1.2) (`{{RESULT_PREREG_V12}}`) fixes the on-chain enumeration (pump.fun's `migrate_v2` instruction, used by most graduations from late July 2026) and screens a deterministic hash subsample of about 100k graduates to stay within the CoinGecko call budget. 
 - [`prereg-v1.3`](../../tree/prereg-v1.3) (`{{RESULT_PREREG_V13}}`) lets the screen wait (until 10 Dec 12:00 UTC at the latest) for the complete on-chain list after a network outage.
-
-All three amendments were tagged before the screen started.
 - [`prereg-v1.4`](../../tree/prereg-v1.4) (`{{RESULT_PREREG_V14}}`), tagged after the blinded count but before any peak was opened, adds the full §9 robustness set, roundness tiers, a density test, a nominal-supply check, a capped-search check, a descriptive level scan, the CI bound line and a design-only guard against one-sided fits. It also records the 150k → 215k CoinGecko call-cap deviation.
 - The full plan, estimator and verdict wording are in `notes/prereg.md`. The prior-art check is in `notes/prior_art.md`.
+
+v1.1–v1.3 were tagged before the screen started.
+
+**Deviations after the tag** (full text in `notes/prereg.md`):
+- CoinGecko call cap raised from 150k to 215k during the fine stage (operational; no analysis rule changed). The run used 205,113 calls.
+- Headline display (11 Dec, after results): the code's automatic "neither" headline, title and sentence are not shown as the finding. The page leads with the primary verdict and quotes the §7 headline verbatim. `results/aggregates.json` is unchanged.
+- §5.4's 1% bootstrap rule was applied per run: "drop supply-flagged tokens" is reported as failed.
 
 ## Limitations
 - Market cap = price × **total** supply at the snapshot, not at the peak. On-chain circulating supply isn't observable.

@@ -5,7 +5,7 @@ import pytest
 st_testing = pytest.importorskip("streamlit.testing.v1")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from rnw import live  # noqa: E402
+from rnw import aggregates, live  # noqa: E402
 
 from pathlib import Path
 APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
@@ -37,11 +37,14 @@ def text(at):
 
 
 @pytest.mark.parametrize("page", PAGES)
-def test_every_page_renders_on_synthetic_data(page):
+def test_every_page_renders(page):
     at = run(page)
     t = text(at)
     assert "CoinGecko API" in t                     # attribution on every page
-    if page not in ("Method & limitations",):
+    _, is_real = aggregates.load()
+    if is_real:                                     # committed final results: no synthetic banner anywhere
+        assert "SYNTHETIC" not in t
+    elif page not in ("Method & limitations",):
         assert "SYNTHETIC" in t or page in ("Near a wall (live)", "Check a token")
 
 

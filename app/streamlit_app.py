@@ -1,5 +1,5 @@
 """The $1M Wall — Streamlit app. Main pages read committed aggregates only (results/aggregates.json, or the
-SYNTHETIC demo file before real results exist). Live pages use a CoinGecko key from st.secrets and fall back
+SYNTHETIC demo file before final results exist). Live pages use a CoinGecko key from st.secrets and fall back
 to static results if it is missing or expired."""
 import os
 import sys
@@ -13,7 +13,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from rnw import aggregates, live  # noqa: E402
+from rnw import display, aggregates, live  # noqa: E402
 
 ACCENT = "#C2410C"
 GREY = "#A8A29E"
@@ -53,7 +53,7 @@ def endpoint(key):
 
 def synth_banner():
     if not IS_REAL:
-        st.markdown('<div class="synth"><b>SYNTHETIC DEMO DATA.</b> Real results are not in yet; every number '
+        st.markdown('<div class="synth"><b>SYNTHETIC DEMO DATA.</b> Final results are not in yet; every number '
                     'on this page is from simulated tokens used to build and test the app.</div>', unsafe_allow_html=True)
 
 
@@ -87,7 +87,7 @@ def chart1():
     line = alt.Chart(cf).mark_line(color=INK, strokeWidth=2).encode(x="mid:Q", y="cf:Q")
     rule = alt.Chart(pd.DataFrame({"x": [1e6]})).mark_rule(color=ACCENT, strokeDash=[4, 3], strokeWidth=2).encode(x="x:Q")
     return (base_bars + band + line + excess + rule).properties(
-        title=alt.TitleParams(R["headline"]["chart_title"], anchor="start", fontSize=16), height=340)
+        title=alt.TitleParams(display.chart_title(R), anchor="start", fontSize=16), height=340)
 
 
 def placebo_chart():
@@ -189,17 +189,21 @@ def page_robust():
 
 # ---------------- pages ----------------
 def page_home():
-    H = R["headline"]
     synth_banner()
-    st.markdown(f'<div class="kicker">{H["kicker"]}</div>', unsafe_allow_html=True)
-    st.title(H["title"])
+    st.title("The $1M Wall")
     st.markdown("*Do Solana tokens really peak just below $1M?*")
     where = "pooled over $500k, $1M, $5M, $10M" if LEAD is not P else "at $1M"
-    st.markdown(f'<div class="big">{LEAD["W"]:.2f}×</div><div class="ci">normalised wall ratio {where} · 95% CI '
-                f'{LEAD["ci"][0]:.2f}–{LEAD["ci"][1]:.2f} · verdict: <b>{LEAD["verdict"]}</b></div>', unsafe_allow_html=True)
-    st.markdown(f"#### {H['sentence']}")
-    if H.get("bound"):
-        st.markdown(f"**{H['bound']}**")
+    st.markdown(f'<div class="kicker">Verdict: {LEAD["verdict"]}</div>'
+                f'<div class="big">{LEAD["W"]:.2f}×</div><div class="ci">normalised wall ratio {where} · 95% CI '
+                f'{LEAD["ci"][0]:.2f}–{LEAD["ci"][1]:.2f}</div>', unsafe_allow_html=True)
+    if R["headline"].get("bound"):
+        st.markdown(f"**{R['headline']['bound']}**")
+    st.markdown(f"#### {display.chart_title(R)}")
+    box = display.attribution_box(R)
+    if box:
+        st.info(box)
+    with st.container(border=True):
+        st.markdown("**Limits**\n\n" + "\n".join(f"- {x}" for x in display.limits(R)))
     for name, c in (R.get("checks") or {}).items():      # prereg v1.4 A10: print both if the verdict word differs
         if c.get("differs_from_primary"):
             rc = R["robustness"][name]
@@ -383,8 +387,8 @@ v1.4 was tagged after the blinded count (split-free counts only) and before any 
 the one budget deviation (CoinGecko call cap 150k → 215k).
 
 **Cohort.** Every pump.fun → PumpSwap graduation between 1 Aug and 31 Oct 2026, read from the pump.fun `migrate` and
-`migrate_v2` instructions on Solana; a deterministic hash subsample of about 100k is priced (CoinGecko call budget). CoinGecko's pool screener (megafilter) returned none of 79 graduates in a probe, so it is
-used only as a coverage check, together with tokens found by sampling CoinGecko trade history.
+`migrate_v2` instructions on Solana; a deterministic hash subsample of about 100k is priced (CoinGecko call budget). CoinGecko's pool screener (megafilter) and
+CoinGecko trade-history sampling are used only as coverage checks: {R["cohort"].get("coverage_text", "")}
 
 **Peak.** Each token's highest 1-minute close with at least $500 traded in that minute (CoinGecko pool OHLCV),
 × total supply from Solana RPC `getTokenSupply`. A token counts only once its peak is settled (no new high in the
@@ -401,6 +405,13 @@ resamples of tokens clustered by launch day. Checks: 16 placebo levels, $500k/$5
 - $1M ≈ 10,000 SOL when SOL ≈ $100: see *USD vs SOL*.
 - Descriptive base rates. **Not financial advice.**
 """)
+    st.subheader("Headline text as generated")
+    st.caption("The code's automatic headline for this outcome, shown once as generated. It is not the finding: it "
+               "overstates the clean-subsample result ('Not enough tokens to tell'). The home page leads with the "
+               "primary verdict and quotes the pre-registered §7 headline instead (deviation recorded in "
+               "notes/prereg.md, 11 Dec).")
+    g = display.as_generated(R)
+    st.markdown("\n".join(f"- **{k} (as generated):** {v}" for k, v in g.items() if v))
     bottom_strip()
 
 

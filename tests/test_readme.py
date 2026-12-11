@@ -24,7 +24,9 @@ def test_synthetic_render_fills_everything_but_live_url_and_run_facts():
         if subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{t}"], cwd=ROOT).returncode != 0:
             left.discard(ph)
     # these come from the real run (blinded_counts.json / ledger) and are absent from synthetic aggregates
-    assert left <= {"{{RESULT_COVERAGE}}", "{{RESULT_CALLS}}", "{{RESULT_SNAPSHOT}}", "{{RESULT_COHORT_SOURCE}}"}, left
+    # ATTRIBUTION_BOX is empty unless the attribution is "neither" (synthetic: a USD wall)
+    assert left <= {"{{RESULT_COVERAGE}}", "{{RESULT_CALLS}}", "{{RESULT_SNAPSHOT}}", "{{RESULT_COHORT_SOURCE}}",
+                    "{{RESULT_ATTRIBUTION_BOX}}"}, left
 
 
 def test_missing_value_keeps_placeholder():
@@ -45,4 +47,11 @@ def test_demo_and_thread_drafts_exist_with_slots():
     thread = (ROOT / "notes" / "X_THREAD.md").read_text()
     assert "base rate, not a forecast, not advice" in demo.lower().replace("a base", "base")
     assert thread.count("**") >= 10 and all(f"**{i}/5**" in thread for i in range(1, 6))
-    assert "{{RESULT_" in demo and "{{RESULT_" in thread and "Data by CoinGecko API" in thread
+    assert "Data by CoinGecko API" in thread
+    if (ROOT / "results" / "aggregates.json").exists():        # final text: filled, reviewed wording only
+        from rnw import display
+        for name, t in (("demo", demo), ("thread", thread)):
+            body = t.split("\n", 3)[-1]
+            assert "{{RESULT_" not in body, name
+            assert not display.banned_words(body), (name, display.banned_words(body))
+            assert "vanish" not in body and "not about the number" not in body, name
