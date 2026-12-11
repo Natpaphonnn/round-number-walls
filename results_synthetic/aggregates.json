@@ -1,6 +1,6 @@
 {
  "synthetic": true,
- "generated_utc": "2026-12-11T00:04:27+00:00",
+ "generated_utc": "2026-12-11T00:10:15+00:00",
  "prereg_tags": {
   "prereg-v1": "f14d5e9",
   "prereg-v1.1": "091fb0a",
@@ -1459,9 +1459,9 @@
   }
  },
  "robustness_summary": {
-  "k": 21,
-  "m": 23,
-  "sentence": "21 of 23 estimable runs have a CI containing the primary W."
+  "k": 20,
+  "m": 22,
+  "sentence": "20 of 22 estimable runs have a CI containing the primary W."
  },
  "checks": {
   "check_nominal_1B_supply": {

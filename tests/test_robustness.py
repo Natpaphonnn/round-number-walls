@@ -73,6 +73,9 @@ def test_tiers_and_scan_in_build():
     assert r["robustness"]["tier_other_round"]["levels"] == [2.5e6]          # $2M and $3M not estimable
     s = r["robustness_summary"]
     assert s["sentence"] == f"{s['k']} of {s['m']} estimable runs have a CI containing the primary W." and s["m"] >= 20
+    counted = [k for k, v in r["robustness"].items() if not k.startswith("tier_")
+               and k not in ("density_test_mccrary", "fit_window_pm0.8") and "W" in v and not v.get("too_few_tokens")]
+    assert s["m"] == len(counted) and "fit_window_pm0.8" in r["robustness"]    # ±0.8 excluded from m
     assert set(r["checks"]) == {"check_nominal_1B_supply", "check_drop_capped"}
     assert all(c["verdict"] in ("Wall", "Weak wall", "No meaningful wall (Myth)", "Reverse",
                                 "Not enough tokens to tell") for c in r["checks"].values())

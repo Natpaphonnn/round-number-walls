@@ -166,7 +166,8 @@ def build(x_usd, x_sol, sol_at_peak, clusters, meta: dict, B=2000, B_placebo=Non
                 r["verdict"] = est.verdict(r["W"], tuple(r["ci"]), r["n_min_side"], rank)
                 checks[name] = {"verdict": r["verdict"], "differs_from_primary": r["verdict"] != prim["verdict"]}
         # A10: fixed closing sentence (runs at $1M only: tiers and the density ratio are other quantities)
-        runs = [r for k, r in robust.items() if not k.startswith("tier_") and k != "density_test_mccrary"
+        runs = [r for k, r in robust.items() if not k.startswith("tier_")
+                and k not in ("density_test_mccrary", "fit_window_pm0.8")     # ±0.8 = primary by construction
                 and "W" in r and not r.get("too_few_tokens")]
         k_in = sum(r["ci"][0] <= prim["W"] <= r["ci"][1] for r in runs)
         rsum = {"k": int(k_in), "m": len(runs),

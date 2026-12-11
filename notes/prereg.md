@@ -444,7 +444,7 @@ W and 95% CI at every 0.05 ln step, on a grid anchored at $1M, plus every round 
 ### A10. Reporting rules, fixed before any peak is opened
 - The primary stays as tagged. If the verdict word under check_nominal_1B_supply or check_drop_capped differs from the primary's, both are printed on the home page. (The check's verdict uses the §6.2 rules; its z is ranked against the primary's counted placebos.)
 - Any robustness row with fewer than 100 tokens per side is shown as 'too few tokens' (the §5.5 rule).
-- The Robustness page ends with one fixed sentence: 'k of m estimable runs have a CI containing the primary W.' The m runs are the $1M runs in `R["robustness"]` that have a CI and at least 100 tokens per side. Tiers and the density ratio are excluded because they measure other quantities.
+- The Robustness page ends with one fixed sentence: 'k of m estimable runs have a CI containing the primary W.' The m runs are the $1M runs in `R["robustness"]` that have a CI and at least 100 tokens per side. Tiers and the density ratio are excluded because they measure other quantities. The ±0.8 run is excluded from m because it is identical to the primary by construction.
 - The distribution of supply/1e9 among flagged tokens is reported (descriptive).
 - union_found run (found by trades or megafilter), as kept by v1.1 A2, is now coded.
 - Tier CIs treat levels as independent; placebo levels share tokens, so those CIs are too narrow.
