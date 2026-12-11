@@ -33,7 +33,7 @@ The cohort comes straight from Solana. We read every pump.fun migrate and migrat
 
 ## 10. Anything Else
 - **AI disclosure:** this project was built with AI coding agents (Claude Code), with an AI reviewer checking the plan and results. Nat set the question and made the decisions.
-- **Pre-registration:** the analysis was pre-registered and git-tagged (prereg-v1 to prereg-v1.4) before any peak was opened. Every number in the app, README and video comes from one run of that analysis, committed unchanged.
+- **Pre-registration:** the analysis was pre-registered and git-tagged (prereg-v1 to prereg-v1.4) before any peak was opened. All results in the app, README and video come from one run of that analysis; cohort and call counts come from the logged data collection.
 - **Deviations:** listed in the README and notes/prereg.md:
   - the CoinGecko call cap was raised from 150k to 215k mid-run;
   - the automatic headline display was replaced by the primary verdict plus the verbatim pre-registered headline;
