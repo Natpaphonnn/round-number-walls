@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from rnw import aggregates, config  # noqa: E402
+from rnw import aggregates, config, display  # noqa: E402
 
 OUT = ROOT / "notes" / "release_assets"
 W, H = 1280, 800
@@ -159,15 +159,21 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
                     window.scrollBy({top: e.getBoundingClientRect().top - m, behavior: 'smooth'}); }""", [sel, margin])
                 pg.wait_for_timeout(900)
 
-            def pick(steps):
-                thumb = pg.locator("[data-testid='stSlider'] [role='slider']").first
-                thumb.focus()
-                for _ in range(abs(steps)):
-                    thumb.press("ArrowRight" if steps > 0 else "ArrowLeft")
-                    pg.wait_for_timeout(250)
-                pg.wait_for_timeout(600)
-                pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+            def pick(label):
+                """Step the level picker one option at a time (each step reruns the app) until it shows label."""
+                val = pg.get_by_test_id("stSliderThumbValue")
+                options = [o for o in levels]
+                for _ in range(len(options)):
+                    cur = val.inner_text().strip()
+                    if cur == label:
+                        return
+                    key = "ArrowRight" if options.index(label) > options.index(cur) else "ArrowLeft"
+                    pg.locator("[data-testid='stSlider'] input").first.press(key)   # react-aria hidden range input
+                    pg.wait_for_timeout(350)
+                    pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+                    pg.wait_for_timeout(150)
 
+            levels = [display.money(r["T"]) for r in display.levels(aggregates.load()[0])]
             T = scene_times()
             t0 = time.monotonic()
             # 1 opens on the deck and hero chart (scrolled there before t0)
@@ -183,8 +189,8 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
             until(T[1][1])
             # 3 level picker: $1M -> $500k -> $722k -> $5M -> $7.2M -> back to $1M
             to("[data-testid='stSlider']", 140)
-            for steps, wait in ((-6, 3500), (4, 3500), (6, 3500), (4, 3500), (-8, 2000)):
-                pick(steps); pg.wait_for_timeout(wait)
+            for label in ("$500k", "$722k", "$5M", "$7.2M", "$1M"):
+                pick(label); pg.wait_for_timeout(3000)
             until(T[2][1])
             # 4 live teaser -> live page, then check a token
             pg.get_by_role("button", name="Which tokens are near").scroll_into_view_if_needed()

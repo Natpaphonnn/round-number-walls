@@ -43,7 +43,7 @@ h1 {{font-weight:700 !important; line-height:1.1 !important}}
 [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stHeaderActionElements"], footer, #MainMenu {{display:none !important}}
 header[data-testid="stHeader"] {{background:transparent}}
 [data-testid="stSidebar"] {{background:#F5F3EE; border-right:1px solid {HAIR}}}
-[data-testid="stSidebar"] * {{font-family:'Inter', sans-serif}}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label, [data-testid="stSidebar"] a {{font-family:'Inter', sans-serif}}
 .kicker {{font-family:'Inter', sans-serif; text-transform:uppercase; letter-spacing:.09em; font-size:.74rem; color:{MUTED}; font-weight:600; margin-bottom:.2rem}}
 .deck {{font-size:1.22rem; line-height:1.5; margin:.2rem 0 .9rem 0}}
 .pill {{display:inline-block; font-family:'Inter', sans-serif; font-size:.8rem; font-weight:600; color:{ACCENT}; border:1px solid {ACCENT}; border-radius:999px; padding:.14rem .7rem; margin-bottom:1rem}}
@@ -186,7 +186,8 @@ def placebo_chart():
     df = pd.DataFrame([{"level": r["T"], "W": r["W"], "lo": r["ci"][0], "hi": r["ci"][1], "z": r["z"],
                         "kind": "placebo" if r.get("counted") else "not ranked"} for r in rows]
                       + [{"level": T1, "W": P["W"], "lo": P["ci"][0], "hi": P["ci"][1], "z": P["z"], "kind": "$1M"}])
-    x = alt.X("level:Q", scale=alt.Scale(type="log"), axis=alt.Axis(format="$~s", title="Level (log scale)"))
+    x = alt.X("level:Q", scale=alt.Scale(type="log", nice=False, domain=[df.level.min() * 0.9, df.level.max() * 1.1]),
+              axis=alt.Axis(format="$~s", title="Level (log scale)"))
     color = alt.Color("kind:N", scale=alt.Scale(domain=["$1M", "placebo", "not ranked"], range=[ACCENT, INK, GREY]))
     err = alt.Chart(df).mark_rule().encode(x=x, y=alt.Y("lo:Q", title="W (95% CI)", scale=alt.Scale(zero=False)),
                                            y2="hi:Q", color=color)
@@ -217,7 +218,8 @@ def scan_chart():
     df = pd.DataFrame([{"level": p["T"], "W": p["W"], "lo": p["ci"][0], "hi": p["ci"][1], "name": money(p["T"]),
                         "kind": "$1M" if abs(p["T"] - T1) < 1 else ("round level" if p["round"] else "other level")}
                        for p in pts])
-    x = alt.X("level:Q", scale=alt.Scale(type="log"), axis=alt.Axis(format="$~s", title="Level (log scale)"))
+    x = alt.X("level:Q", scale=alt.Scale(type="log", nice=False, domain=[df.level.min() * 0.9, df.level.max() * 1.1]),
+              axis=alt.Axis(format="$~s", title="Level (log scale)"))
     band = alt.Chart(df).mark_area(color=INK, opacity=0.10).encode(x=x, y=alt.Y("lo:Q", title="W (95% CI)",
                                                                            scale=alt.Scale(zero=False)), y2="hi:Q")
     line = alt.Chart(df).mark_line(color=INK, strokeWidth=1.5).encode(x="level:Q", y="W:Q")
