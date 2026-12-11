@@ -1,0 +1,240 @@
+"""Record the ≤3-minute demo clip from a local Streamlit run (scenes follow notes/DEMO_SCRIPT.md).
+Writes notes/release_assets/ (gitignored): demo_clip_silent.mp4, demo_clip_captions.mp4 (burned-in captions),
+voiceover_script.txt (one line per scene, with timestamps).
+  uv run --with playwright --with pillow python scripts/record_demo.py --mint <token mint for "Check a token">
+The CoinGecko key is passed to the Streamlit child process through its environment only; it is never printed."""
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from rnw import aggregates, config  # noqa: E402
+
+OUT = ROOT / "notes" / "release_assets"
+W, H = 1280, 800
+FONT = "/System/Library/Fonts/Helvetica.ttc"
+
+# (seconds, screen, voiceover line). Reviewed numbers only (FABLE results review Q2/Q3).
+SCENES = [
+    (15, "App home, top",
+     "Traders say Solana memecoins peak just below a million dollars. Does that wall exist? I tested it on about "
+     "100,000 pump.fun tokens that graduated to PumpSwap from August to October 2026, with every rule fixed in advance."),
+    (25, "Verdict, bound line, §7 box, Limits",
+     "Verdict: weak wall. Tokens were 1.19 times more likely to peak just below $1M than a smooth curve predicts, "
+     "with a 95% interval of 1.08 to 1.31. The pre-registered attribution headline still reads 'The $1M wall is a "
+     "myth': where $1M and 10,000 SOL are far apart, there were too few tokens to tell."),
+    (30, "Chart 1: bars, curve, shaded excess",
+     "Grey bars show where each token's all-time high landed, in 5% bins from $300k to $3M. The line is a smooth "
+     "curve fitted away from $1M. The orange is the extra just under $1M: about 205 tokens, with almost no matching "
+     "hole above. Market caps fall steeply, so the raw ratio overstates it; the normalised ratio corrects for that."),
+    (25, "Placebo check",
+     "Any method can find a bump somewhere, so I ran the same test at 13 ordinary levels. $1M ranks first of 14. "
+     "Four placebo intervals also exclude 1, so the rank is the safer reading. $500k shows the same 1.19; $5M and "
+     "$10M show nothing."),
+    (20, "USD vs SOL",
+     "$1M was also about 10,000 SOL. At 10,000 SOL there is no excess: 1.04. And the bump shows only with the "
+     "minute-level peak, not with hourly highs or hourly closes."),
+    (25, "Near a wall (live), then Check a token",
+     "This page is live from the CoinGecko API: tokens right now within 10% of a wall, next to the historical "
+     "pass-through rate. 94% of tokens that reach $905k go on past $1M, against 95% expected. A base rate, not a "
+     "forecast, not advice. You can also check any mint."),
+    (25, "Method & limitations",
+     "Every rule was pre-registered and git-tagged before any peak was opened, and every deviation is listed. The "
+     "cohort comes from Solana: every pump.fun migrate instruction, read over RPC. Supply comes from "
+     "getTokenSupply. Prices come from CoinGecko's on-chain OHLCV, down to the minute."),
+    (10, "Home, bottom strip",
+     "The $1M Wall. Data by CoinGecko API. Code and pre-registration are linked here."),
+]
+
+
+def ts(t):
+    return f"{int(t // 60)}:{int(t % 60):02d}"
+
+
+def scene_times():
+    t, out = 0, []
+    for d, screen, line in SCENES:
+        out.append((t, t + d, screen, line))
+        t += d
+    return out
+
+
+def captions():
+    """Split each scene's line into ≤ 2-line chunks, timed in proportion to their length."""
+    caps = []
+    for a, b, _, line in scene_times():
+        chunks = textwrap.wrap(line, 84, break_long_words=False)
+        chunks = [" ".join(chunks[i:i + 2]) for i in range(0, len(chunks), 2)]
+        total, t = sum(len(c) for c in chunks), a
+        for c in chunks:
+            d = (b - a) * len(c) / total
+            caps.append((t, t + d, c))
+            t += d
+    return caps
+
+
+def caption_png(text, path):
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.truetype(FONT, 26)
+    lines = textwrap.wrap(text, 84, break_long_words=False)
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    lh = 36
+    box_h = lh * len(lines) + 28
+    y0 = H - box_h - 28
+    widths = [d.textlength(line, font=font) for line in lines]
+    bw = max(widths) + 48
+    d.rounded_rectangle([(W - bw) / 2, y0, (W + bw) / 2, y0 + box_h], radius=10, fill=(20, 20, 20, 200))
+    for i, (line, w) in enumerate(zip(lines, widths)):
+        d.text(((W - w) / 2, y0 + 14 + i * lh), line, font=font, fill=(255, 255, 255, 255))
+    img.save(path)
+
+
+def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
+    from playwright.sync_api import sync_playwright
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ)
+    key = config.coingecko_key()
+    if key:
+        env["COINGECKO_API_KEY"] = key          # child process only; never printed
+    proc = subprocess.Popen([sys.executable, "-m", "streamlit", "run", str(ROOT / "app" / "streamlit_app.py"),
+                             "--server.port", str(port), "--server.headless", "true"],
+                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(60):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.5)
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            ctx = b.new_context(viewport={"width": W, "height": H}, record_video_dir=str(raw_dir),
+                                record_video_size={"width": W, "height": H})
+            pg = ctx.new_page()
+            t_video = time.monotonic()
+            pg.goto(url, wait_until="networkidle")
+            pg.wait_for_selector("text=Limits", timeout=60_000)
+            pg.wait_for_timeout(1500)
+
+            def nav(label):
+                pg.get_by_test_id("stSidebar").get_by_text(label, exact=True).click()
+                pg.wait_for_timeout(800)
+                pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+
+            def scroll(total, steps=20, pause=60):
+                pg.mouse.move(W * 0.6, H * 0.5)
+                for _ in range(steps):
+                    pg.mouse.wheel(0, total / steps)
+                    pg.wait_for_timeout(pause)
+
+            def until(t_end):
+                left = t_end - (time.monotonic() - t0)
+                if left > 0:
+                    pg.wait_for_timeout(int(left * 1000))
+
+            def top():
+                pg.mouse.move(W * 0.6, H * 0.5)
+                pg.mouse.wheel(0, -20000)
+                pg.wait_for_timeout(300)
+
+            T = scene_times()
+            t0 = time.monotonic()
+            # 1 home top
+            until(T[0][1])
+            # 2 verdict, box, limits
+            scroll(380, steps=25, pause=80); pg.wait_for_timeout(9000)
+            scroll(420, steps=25, pause=80)
+            until(T[1][1])
+            # 3 chart 1: scroll to it, sweep the mouse across the bars
+            chart = pg.locator("[data-testid='stVegaLiteChart']").first
+            chart.scroll_into_view_if_needed()
+            pg.wait_for_timeout(1500)
+            bb = chart.bounding_box()
+            if bb:
+                for i in range(60):
+                    pg.mouse.move(bb["x"] + bb["width"] * (0.12 + 0.8 * i / 59), bb["y"] + bb["height"] * 0.55)
+                    pg.wait_for_timeout(250)
+            until(T[2][1])
+            # 4 placebos
+            top(); nav("Placebo check"); pg.wait_for_timeout(9000); scroll(600, steps=25, pause=100)
+            until(T[3][1])
+            # 5 USD vs SOL
+            top(); nav("USD vs SOL"); pg.wait_for_timeout(7000); scroll(500, steps=25, pause=100)
+            until(T[4][1])
+            # 6 live list, then check a token
+            top(); nav("Near a wall (live)"); pg.wait_for_timeout(9000)
+            nav("Check a token")
+            box = pg.get_by_label("Token mint address")
+            box.click(); box.type(mint, delay=25); box.press("Enter")
+            pg.wait_for_timeout(1500)
+            pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+            until(T[5][1])
+            # 7 method
+            top(); nav("Method & limitations"); pg.wait_for_timeout(6000); scroll(900, steps=40, pause=150)
+            until(T[6][1])
+            # 8 home bottom strip
+            top(); nav("The $1M Wall"); scroll(6000, steps=30, pause=60)
+            until(T[7][1])
+            offset = t0 - t_video
+            video = Path(pg.video.path())
+            ctx.close()
+            b.close()
+        return video, offset
+    finally:
+        proc.terminate()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mint")
+    ap.add_argument("--captions-only", action="store_true", help="reuse demo_clip_silent.mp4; redo captions")
+    a = ap.parse_args()
+    if not a.captions_only and not a.mint:
+        sys.exit("--mint is required unless --captions-only")
+    _, real = aggregates.load()
+    if not real:
+        sys.exit("app would show SYNTHETIC data; refusing to record")
+    OUT.mkdir(parents=True, exist_ok=True)
+    work = OUT / "_work"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    total = sum(d for d, _, _ in SCENES)
+    assert total <= 180, total
+    silent = OUT / "demo_clip_silent.mp4"
+    if not a.captions_only:
+        video, offset = record(a.mint, work)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{offset:.2f}", "-i", str(video), "-t", str(total),
+                        "-r", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-an", str(silent)],
+                       check=True)
+    caps = captions()
+    inputs, chain, last = ["-i", str(silent)], [], "0:v"
+    for i, (s, e, text) in enumerate(caps, start=1):
+        png = work / f"cap_{i:02d}.png"
+        caption_png(text, png)
+        inputs += ["-i", str(png)]
+        chain.append(f"[{last}][{i}:v]overlay=0:0:enable='between(t,{s:.2f},{e:.2f})'[v{i}]")
+        last = f"v{i}"
+    script = work / "filters.txt"
+    script.write_text(";\n".join(chain))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-/filter_complex", str(script),
+                    "-map", f"[{last}]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+                    str(OUT / "demo_clip_captions.mp4")], check=True)
+    vo = [f"[{ts(s)}–{ts(e)}] ({screen}) {line}" for s, e, screen, line in scene_times()]
+    (OUT / "voiceover_script.txt").write_text("\n".join(vo) + "\n")
+    shutil.rmtree(work, ignore_errors=True)
+    print("wrote", silent, OUT / "demo_clip_captions.mp4", OUT / "voiceover_script.txt")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,18 +1,42 @@
-# Submission text (CoinGecko × Superteam "Long Tail", Analytics track)
-Text from FABLE's results review (Q2), verbatim. The form's exact field names have not been checked here, so map these blocks onto the fields when filling it in.
+# Superteam submission form: The $1M Wall (CoinGecko × Superteam "Long Tail", Analytics track)
+Ready-to-paste text for each field. Numbers are the reviewed ones (FABLE results review, 11 Dec) from the single pre-registered run (commit `7267ee5`).
 
-## Project name
-The $1M Wall
+## 1. Link to Your Submission *
+(after deploy/post)
 
-## One-line pitch
-Do Solana tokens really peak just below $1M? We checked 100,000 pump.fun graduates against a plan fixed in advance: a small bump, not a wall.
+## 2. Tweet Link
+(after deploy/post)
 
-## Summary
-We fixed the test in advance, then priced 99,998 pump.fun graduates from Aug–Oct 2026 using CoinGecko minute data. Verdict: weak wall. Tokens were 1.19× more likely to peak just below $1M than a smooth curve predicts (95% CI 1.08–1.31; 914 against 652 tokens), ranking first against 13 placebo levels. $500k shows the same (1.19×); $5M and $10M show nothing. The effect is small: 94.3% of tokens that reached $905k went on past $1M, against 95.1% expected. It is also fragile. It appears with the pre-registered peak (highest traded minute close) but not with hourly highs (1.06×, 0.97–1.15) or hourly closes (0.89×, 0.75–1.04). There is no excess at 10,000 SOL (1.04×). The subsample meant to separate $1M from 10,000 SOL was too small to confirm it (1.08×, 0.93–1.25), so the pre-registered attribution headline is "The $1M wall is a myth". Four of 13 placebo intervals exclude 1. One robustness run (dropping supply-flagged tokens) failed the pre-set bootstrap rule (1.4% bad draws) and is reported as failed; with nominal 1B supply the ratio is 1.13× (1.03–1.24).
+## 3. Public GitHub repository *
+(after deploy/post: https://github.com/Natpaphonnn/round-number-walls once it is public)
 
-## X post
-Do Solana tokens peak just below $1M? We fixed the test in advance, then checked 100k pump.fun graduates with CoinGecko minute data. Result: a weak wall. 1.19× more peaks just under $1M than expected (CI 1.08–1.31), not visible with hourly peaks. 94% still pass $1M.
+## 4. Demo video ≤ 3 min *
+(after deploy/post: upload notes/release_assets/demo_clip_captions.mp4, 2:55)
 
-## Links
-- Repo and pre-registration: https://github.com/Natpaphonnn/round-number-walls (tags `prereg-v1` … `prereg-v1.4`)
-- Live app: (after deploy)
+## 5. Project name + one-line pitch *
+The $1M Wall: Do Solana tokens really peak just below $1M? We checked 100,000 pump.fun graduates against a plan fixed in advance: a small bump, not a wall.
+
+## 6. CoinGecko API role *
+CoinGecko data is the measurement itself. We priced 99,998 pump.fun graduates (Aug–Oct 2026) from CoinGecko's on-chain pool OHLCV. Daily candles screen every pool. For tokens that traded above $250k, a branch-and-bound search over hourly and minute candles finds the highest 1-minute close with at least $500 traded. That peak, times on-chain supply, is each token's peak market cap. Hourly SOL/USD from /coins/solana/market_chart/range converts each peak to SOL, which lets us test $1M against 10,000 SOL. The megafilter screener and trade-history sampling serve as coverage checks. In the app, megafilter lists tokens near a round level right now, and /onchain/networks/solana/tokens/{mint} powers "Check a token". In total the analysis used 205,113 calls, all logged. Only derived aggregates are committed, never raw CoinGecko data.
+
+## 7. Solana use *
+The cohort comes straight from Solana. We read every pump.fun migrate and migrate_v2 instruction from 1 Aug to 31 Oct 2026 over RPC (getSignaturesForAddress and getTransaction on the migration account). That gives each graduate's mint and PumpSwap pool: 102,544 graduations, of which a fixed hash subsample of 100,020 was priced. Market cap uses each token's total supply from RPC getTokenSupply, not an assumed 1B. 22,539 fine-pulled tokens differ from 1B by more than 0.1%; almost all are below 1B (median 0.995B). The analysis is repeated in SOL terms (10,000 SOL), and the live "Check a token" page reads supply over RPC.
+
+## 8. Team X handles *
+@natpaphon_nat
+
+## 9. Feedback
+- Minute-level pool OHLCV made this project possible. With hourly candles alone the result changes: 1.06× with hourly highs and 0.89× with hourly closes, against 1.19× with minute closes. So the granularity really matters for questions like this.
+- The megafilter screener is great for live lists but is not a historical index: it found only about 6% of the on-chain graduates whose screened peak fell between $500k and $2M. A way to list pools by DEX and creation date would make cohort studies easier.
+- Pool OHLCV gives prices but not supply, so every market cap needed a Solana RPC call. A supply field on on-chain token or pool endpoints would help.
+- A small number of pools (22 of 100,020) returned no daily data.
+
+## 10. Anything Else
+- **AI disclosure:** this project was built with AI coding agents (Claude Code), with an AI reviewer checking the plan and results. Nat set the question and made the decisions.
+- **Pre-registration:** the analysis was pre-registered and git-tagged (prereg-v1 to prereg-v1.4) before any peak was opened. Every number in the app, README and video comes from one run of that analysis, committed unchanged.
+- **Deviations:** listed in the README and notes/prereg.md:
+  - the CoinGecko call cap was raised from 150k to 215k mid-run;
+  - the automatic headline display was replaced by the primary verdict plus the verbatim pre-registered headline;
+  - one robustness run failed the pre-set bootstrap rule and is reported as failed.
+- **The result:** a weak wall. It is small (94.3% of tokens that reached $905k went on past $1M, against 95.1% expected). It shows with minute peaks but not with hourly ones, and the test that separates $1M from 10,000 SOL had too few tokens to tell.
+- This is a separate, unrelated entry from my Trading-track project. Not financial advice.

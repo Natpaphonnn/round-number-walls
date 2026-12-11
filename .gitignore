@@ -15,3 +15,6 @@ __pycache__/
 # local-only notes
 notes/AGENT_PROMPT_*.md
 notes/FABLE_*.md
+
+# release media (demo clips, voiceover) are kept local
+notes/release_assets/

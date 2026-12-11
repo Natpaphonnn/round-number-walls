@@ -93,9 +93,8 @@ uv run python scripts/build_results.py     # estimator -> results/aggregates.jso
 uv run streamlit run app/streamlit_app.py  # app (reads aggregates; live pages need the key in .streamlit/secrets.toml)
 ```
 
-![Placebo check](docs/screenshots/02_placebos.png)
-![USD vs SOL](docs/screenshots/03_usd_vs_sol.png)
-![Near a wall](docs/screenshots/04_near_wall.png)
+![Placebo check](docs/screenshots/03_placebos.png)
+![Method and limitations](docs/screenshots/02_method.png)
 
 ## Credits and disclosure
 - Data by [CoinGecko API](https://www.coingecko.com/en/api). On-chain data via Solana RPC.

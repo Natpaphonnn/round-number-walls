@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from rnw import aggregates  # noqa: E402
 
-SHOTS = [("01_headline.png", "The $1M Wall"), ("02_placebos.png", "Placebo check"),
-         ("03_usd_vs_sol.png", "USD vs SOL"), ("04_near_wall.png", "Near a wall (live)"),
-         ("05_robustness.png", "Robustness")]
+# (file, sidebar page, crop): crop "limits" = from the top through the Limits box; None = whole page
+SHOTS = [("01_headline.png", "The $1M Wall", "limits"), ("02_method.png", "Method & limitations", None),
+         ("03_placebos.png", "Placebo check", None)]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=str(ROOT / "docs" / "screenshots"))
@@ -48,14 +48,22 @@ else:
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 1200, "height": 900}, device_scale_factor=2)
+        pg = b.new_page(viewport={"width": 1200, "height": 3200}, device_scale_factor=2)   # tall: no inner scroll
         pg.goto(url, wait_until="networkidle")
         pg.wait_for_selector("text=The $1M Wall", timeout=60_000)
-        for fname, label in SHOTS:
+        for fname, label, crop in SHOTS:
             pg.get_by_test_id("stSidebar").get_by_text(label, exact=True).click()
-            pg.wait_for_timeout(2500)
+            pg.wait_for_timeout(3000)
             pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
-            pg.screenshot(path=str(out / fname), full_page=True)
+            main = pg.get_by_test_id("stMain").bounding_box()
+            if crop == "limits":
+                box = pg.locator("[data-testid='stLayoutWrapper']", has_text="Limits").first.bounding_box()
+                bottom = box["y"] + box["height"] + 10
+            else:   # bottom of the last element in the main column
+                bottom = pg.evaluate("""() => Math.max(...[...document.querySelectorAll(
+                    "[data-testid='stMain'] [data-testid='stElementContainer']")].map(e => e.getBoundingClientRect().bottom))""") + 32
+            top = max(0, pg.locator("h1, h2").first.bounding_box()["y"] - 40)      # skip the empty header band
+            pg.screenshot(path=str(out / fname), clip={"x": main["x"], "y": top, "width": main["width"], "height": bottom - top})
             print("saved", out / fname)
         b.close()
 finally:
