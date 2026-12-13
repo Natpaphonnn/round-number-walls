@@ -220,10 +220,23 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
                 pg.mouse.wheel(0, -20000)
                 pg.wait_for_timeout(300)
 
-            def to(sel, margin=24):
-                pg.evaluate("""([s, m]) => { const e = document.querySelector(s);
-                    window.scrollBy({top: e.getBoundingClientRect().top - m, behavior: 'smooth'}); }""", [sel, margin])
-                pg.wait_for_timeout(900)
+            def to(sel, margin=24, smooth=True):
+                """Scroll sel to margin px below the top once it is rendered; retry if a rerun resets the scroll."""
+                pg.wait_for_selector(sel, timeout=60_000)
+                pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+                for _ in range(3):
+                    pg.evaluate("""([s, m, sm]) => { const e = document.querySelector(s);
+                        let c = e.parentElement;              // Streamlit scrolls an inner container, not the window
+                        while (c && !(c.scrollHeight > c.clientHeight + 1 &&
+                                      /(auto|scroll)/.test(getComputedStyle(c).overflowY))) c = c.parentElement;
+                        (c || window).scrollBy({top: e.getBoundingClientRect().top - m,
+                                                behavior: sm ? 'smooth' : 'instant'}); }""",
+                                [sel, margin, smooth])
+                    pg.wait_for_timeout(900 if smooth else 300)
+                    top_px = pg.evaluate("s => document.querySelector(s).getBoundingClientRect().top", sel)
+                    if abs(top_px - margin) < 40:
+                        return
+                log.append(f"WARN scroll to {sel} landed at {top_px:.0f}px")
 
             def pick(label):
                 """Step the level picker one option at a time (each step reruns the app) until it shows label."""
@@ -239,54 +252,88 @@ def record(mint: str, raw_dir: Path) -> tuple[Path, float]:
                     pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
                     pg.wait_for_timeout(150)
 
+            def jump(label):
+                """Click the picker track at label's position (one rerun); fall back to stepping."""
+                track = pg.locator("[data-testid='stSlider'] [role='group'] > div").first
+                bb = track.bounding_box()
+                i = levels.index(label)
+                x = bb["x"] + bb["width"] * i / (len(levels) - 1)
+                pg.mouse.click(min(max(x, bb["x"] + 2), bb["x"] + bb["width"] - 2), bb["y"] + bb["height"] / 2)  # stay on the track
+                pg.wait_for_timeout(350)
+                pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+                if pg.get_by_test_id("stSliderThumbValue").inner_text().strip() != label:
+                    pick(label)
+
+            def at(t, what):
+                """Wait until clip time t, then log the cue (late cues are reported, not hidden)."""
+                until(t)
+                log.append(f"{what:34s} cue {t:6.1f}  ran {time.monotonic() - t0:6.1f}")
+
+            log = []
             levels = [display.money(r["T"]) for r in display.levels(aggregates.load()[0])]
-            T = scene_times()
+            # Before t0 (trimmed off): warm the live list and the token lookup (cached 5 min), then open on home.
+            nav("Near a wall (live)"); pg.wait_for_timeout(1500)
+            nav("Check a token")
+            box = pg.get_by_label("Token mint address")
+            box.click(); box.fill(mint); box.press("Enter")
+            pg.wait_for_timeout(1500)
+            pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
+            nav("The $1M Wall"); top()                                     # open at the top: the question, deck, chart
+            pg.wait_for_timeout(800)
+            # Cue times are clip seconds, set from the voice-over word timings (notes/release_assets/voice):
+            # each page change happens in the pause before the paragraph that talks about it.
             t0 = time.monotonic()
-            # 1 opens on the deck and hero chart (scrolled there before t0)
-            until(T[0][1])
-            # 2 hero chart: centre it, sweep the mouse across the bars
+            # 1 (0:00) question, deck and hero chart
+            # 2 (0:20) hero chart: centre it, sweep the mouse across the bars
+            at(20.0, "hero chart")
             chart = pg.locator("[data-testid='stVegaLiteChart']").first
             to("[data-testid='stVegaLiteChart']", 60)
             bb = chart.bounding_box()
             if bb:
-                for i in range(60):
-                    pg.mouse.move(bb["x"] + bb["width"] * (0.12 + 0.8 * i / 59), bb["y"] + bb["height"] * 0.6)
+                for i in range(56):
+                    pg.mouse.move(bb["x"] + bb["width"] * (0.12 + 0.8 * i / 55), bb["y"] + bb["height"] * 0.6)
                     pg.wait_for_timeout(250)
-            until(T[1][1])
-            # 3 level picker: $1M -> $500k -> $722k -> $5M -> $7.2M -> back to $1M
+            # 3 (voice 48.7) level picker, levels in the order the voice names them
+            at(48.4, "level picker")
             to("[data-testid='stSlider']", 140)
-            for label in ("$500k", "$722k", "$5M", "$7.2M", "$1M"):
-                pick(label); pg.wait_for_timeout(3000)
-            until(T[2][1])
-            # 4 live teaser -> live page, then check a token
-            pg.get_by_role("button", name="Which tokens are near").scroll_into_view_if_needed()
-            pg.wait_for_timeout(1200)
+            for t, label in ((51.3, "$500k"), (54.5, "$5M"), (55.6, "$10M"), (58.7, "$722k"), (61.9, "$7.2M"),
+                             (65.8, "$1M")):
+                at(t, f"pick {label}")
+                jump(label)
+            # 4 (voice 75.3) live teaser -> live page; (voice 85.8 'check any mint') -> Check a token
+            at(72.9, "teaser -> live page")
+            to("[data-testid='stButton']", 300, smooth=False)
             pg.get_by_role("button", name="Which tokens are near").click()
-            pg.wait_for_timeout(800)
             pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
-            top(); pg.wait_for_timeout(9000)
+            pg.wait_for_selector("[data-testid='stMain'] h1", timeout=60_000)
+            top()
+            at(84.6, "check a token")
             nav("Check a token")
             box = pg.get_by_label("Token mint address")
             box.click(); box.type(mint, delay=25); box.press("Enter")
             pg.wait_for_timeout(1500)
             pg.wait_for_selector("[data-testid='stStatusWidget']", state="detached", timeout=60_000)
-            until(T[3][1])
-            # 5 what weakens this
+            # 5 (voice 100.3) what weakens this: home, the three cards, held to 2:00
+            at(97.5, "what weakens this")
             top(); nav("The $1M Wall"); to(".cards3", 120)
-            until(T[4][1])
-            # 6 every test: other levels, then USD vs SOL
-            top(); nav("Every test"); pg.wait_for_timeout(6000); scroll(450, steps=25, pause=100)
-            pg.wait_for_timeout(3000); top()
-            pg.get_by_role("tab", name="USD vs SOL").click(); pg.wait_for_timeout(1500)
-            until(T[5][1])
-            # 7 method
+            at(117.4, "every test")
+            # 6 (voice 120.3) every test; tabs follow the voice
+            top(); nav("Every test")
+            for t, tab in ((123.2, "USD vs SOL"), (124.9, "Pass-through"), (126.3, "Robustness"), (127.6, "USD vs SOL")):
+                at(t, f"tab {tab}")
+                pg.get_by_role("tab", name=tab).click()
+            # 7 (voice 145.3) method
+            at(142.5, "method & limits")
             top(); nav("Method & limits"); pg.wait_for_timeout(5000); scroll(900, steps=40, pause=150)
-            until(T[6][1])
-            # 8 home: open the limits expander, show the footer
-            top(); nav("The $1M Wall"); to("[data-testid='stExpander']", 200)
-            pg.get_by_text("All 8 limits").click(); pg.wait_for_timeout(1500)
-            scroll(700, steps=20, pause=60)
-            until(T[7][1])
+            # 8 (voice 165.3) home: the limits and headline expanders, open the limits, then the footer
+            at(160.5, "home expanders")
+            top(); nav("The $1M Wall"); to("[data-testid='stExpander']", 260)
+            at(166.4, "open limits")
+            pg.get_by_text("All 8 limits").click(); pg.wait_for_timeout(1200)
+            at(168.8, "footer")
+            scroll(1400, steps=20, pause=40)
+            until(scene_times()[7][1] + 1.5)                               # spare frames so the cut is a full 175 s
+            print("\n".join(log))
             offset = t0 - t_video
             video = Path(pg.video.path())
             ctx.close()
