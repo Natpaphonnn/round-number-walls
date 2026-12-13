@@ -4,12 +4,12 @@ voiceover_script.txt (one line per scene, with timestamps).
   uv run --with playwright --with pillow python scripts/record_demo.py --mint <token mint for "Check a token">
 The CoinGecko key is passed to the Streamlit child process through its environment only; it is never printed."""
 import argparse
+import json
 import os
 import shutil
 import socket
 import subprocess
 import sys
-import textwrap
 import time
 from pathlib import Path
 
@@ -21,7 +21,7 @@ OUT = ROOT / "notes" / "release_assets"
 W, H = 1280, 800
 FONT = "/System/Library/Fonts/Helvetica.ttc"
 LEAD_IN, GAP = 1.0, 0.2
-SIDE_SCENES, SIDE_W, SIDE_Y = 2, 290, 270   # hero-chart scenes: caption in the empty lower sidebar, off the chart
+SIDE_W, SIDE_Y, MAX_LINES = 290, 270, 6   # caption box over the empty lower sidebar, off every chart
 
 # (seconds, screen, voiceover line). Reviewed numbers only (FABLE results review Q2/Q3).
 SCENES = [
@@ -67,52 +67,100 @@ def scene_times():
     return out
 
 
-def captions():
-    """Split each scene's line into ≤ 2-line chunks, timed in proportion to their length."""
+def _font():
+    from PIL import ImageFont
+    return ImageFont.truetype(FONT, 21)
+
+
+def side_lines(text):
+    """Wrap text to the sidebar caption box width."""
+    from PIL import Image, ImageDraw
+    d, font = ImageDraw.Draw(Image.new("RGBA", (1, 1))), _font()
+    lines, cur = [], ""
+    for word in text.split():
+        if cur and d.textlength(cur + " " + word, font=font) > SIDE_W - 32:
+            lines.append(cur); cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    return lines + [cur]
+
+
+def chunk(line):
+    """Split a voice-over line into caption chunks of at most MAX_LINES box lines, breaking at sentence ends."""
+    words, chunks, cur = line.split(), [], []
+    for word in words:
+        if cur and len(side_lines(" ".join(cur + [word]))) > MAX_LINES:
+            ends = [j for j, x in enumerate(cur) if x[-1] in ".?!:;,"]
+            j = ends[-1] if ends and ends[-1] >= len(cur) // 2 else len(cur) - 1
+            chunks.append(cur[:j + 1]); cur = cur[j + 1:]
+        cur.append(word)
+        if word[-1] in ".?!" and len(side_lines(" ".join(cur))) >= 3:
+            chunks.append(cur); cur = []
+    return [" ".join(c) for c in chunks + [cur] if c]
+
+
+def _norm(x):
+    return "".join(ch for ch in x.lower() if ch.isalnum())
+
+
+def word_starts(line, spoken):
+    """Clip time at which each script word is spoken: align script words to the transcript's word timings
+    (difflib on normalised words), interpolating between matched words."""
+    import difflib
+    script = [_norm(x) for x in line.split()]
+    heard = [_norm(t) for _, _, t in spoken]
+    anchors = {}
+    for blk in difflib.SequenceMatcher(None, script, heard, autojunk=False).get_matching_blocks():
+        for k in range(blk.size):
+            anchors[blk.a + k] = spoken[blk.b + k][0]
+    anchors.setdefault(0, spoken[0][0])
+    anchors.setdefault(len(script), spoken[-1][1])
+    keys = sorted(anchors)
+    out = []
+    for i in range(len(script)):
+        lo = max(k for k in keys if k <= i); hi = min(k for k in keys if k >= i)
+        out.append(anchors[lo] if hi == lo else anchors[lo] + (anchors[hi] - anchors[lo]) * (i - lo) / (hi - lo))
+    return out, spoken[-1][1]
+
+
+def captions(timings=None):
+    """Caption chunks for every scene, all in the sidebar box. With timings (per-scene lists of [start, end, word]
+    in clip time, from the voice-over transcript) each chunk appears when its first word is spoken; without,
+    chunks are timed in proportion to their length."""
     caps = []
     for k, (a, b, _, line) in enumerate(scene_times()):
-        chunks = textwrap.wrap(line, 84, break_long_words=False)
-        chunks = [" ".join(chunks[i:i + 2]) for i in range(0, len(chunks), 2)]
+        chunks = chunk(line)
+        if timings:
+            starts, last = word_starts(line, timings[k])
+            idx = [0]
+            for c in chunks[:-1]:
+                idx.append(idx[-1] + len(c.split()))
+            t0 = [max(starts[i] - 0.15, 0) for i in idx]
+            ends = t0[1:] + [last + 1.2]
+            caps += [(s, e - GAP, c) for s, e, c in zip(t0, ends, chunks)]
+            continue
         a2 = a + LEAD_IN if a > 0 else a          # page changes at scene starts: caption waits for the new page
         total, t = sum(len(c) for c in chunks), a2
         for c in chunks:
             d = (b - a2) * len(c) / total
-            caps.append((t, t + d - GAP, c, k < SIDE_SCENES))      # small gap: never two captions at once
+            caps.append((t, t + d - GAP, c))      # small gap: never two captions at once
             t += d
+    caps = [(s, min(e, n[0] - GAP), c) for (s, e, c), n in zip(caps, caps[1:] + [(1e9,)])]  # never two at once
+    for (s1, e1, _), (s2, _, _) in zip(caps, caps[1:]):
+        assert s1 < e1 < s2, (s1, e1, s2)
     return caps
 
 
-def caption_png(text, path, side=False):
-    from PIL import Image, ImageDraw, ImageFont
-    if side:                                    # narrow left-aligned box over the empty lower sidebar
-        font = ImageFont.truetype(FONT, 21)
-        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        lines, cur = [], ""
-        for word in text.split():
-            if cur and d.textlength(cur + " " + word, font=font) > SIDE_W - 32:
-                lines.append(cur); cur = word
-            else:
-                cur = (cur + " " + word).strip()
-        lines.append(cur)
-        lh = 28
-        d.rounded_rectangle([10, SIDE_Y, 10 + SIDE_W, SIDE_Y + lh * len(lines) + 24], radius=10, fill=(20, 20, 20, 210))
-        for i, line in enumerate(lines):
-            d.text((26, SIDE_Y + 12 + i * lh), line, font=font, fill=(255, 255, 255, 255))
-        img.save(path)
-        return
-    font = ImageFont.truetype(FONT, 26)
-    lines = textwrap.wrap(text, 84, break_long_words=False)
+def caption_png(text, path):
+    """Narrow left-aligned box over the empty lower sidebar, so no chart is covered."""
+    from PIL import Image, ImageDraw
+    font, lines, lh = _font(), side_lines(text), 28
+    assert len(lines) <= MAX_LINES, text
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    lh = 36
-    box_h = lh * len(lines) + 28
-    y0 = H - box_h - 28
-    widths = [d.textlength(line, font=font) for line in lines]
-    bw = max(widths) + 48
-    d.rounded_rectangle([(W - bw) / 2, y0, (W + bw) / 2, y0 + box_h], radius=10, fill=(20, 20, 20, 200))
-    for i, (line, w) in enumerate(zip(lines, widths)):
-        d.text(((W - w) / 2, y0 + 14 + i * lh), line, font=font, fill=(255, 255, 255, 255))
+    d.rounded_rectangle([10, SIDE_Y, 10 + SIDE_W, SIDE_Y + lh * len(lines) + 24], radius=10, fill=(20, 20, 20, 210))
+    for i, line in enumerate(lines):
+        d.text((26, SIDE_Y + 12 + i * lh), line, font=font, fill=(255, 255, 255, 255))
     img.save(path)
 
 
@@ -252,6 +300,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mint")
     ap.add_argument("--captions-only", action="store_true", help="reuse demo_clip_silent.mp4; redo captions")
+    ap.add_argument("--timings", type=Path, help="JSON: per-scene [start, end, word] lists in clip time "
+                    "(voice-over transcript); times each caption chunk to the voice")
     a = ap.parse_args()
     if not a.captions_only and not a.mint:
         sys.exit("--mint is required unless --captions-only")
@@ -270,11 +320,11 @@ def main():
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{offset:.2f}", "-i", str(video), "-t", str(total),
                         "-r", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-an", str(silent)],
                        check=True)
-    caps = captions()
+    caps = captions(json.loads(a.timings.read_text()) if a.timings else None)
     inputs, chain, last = ["-i", str(silent)], [], "0:v"
-    for i, (s, e, text, side) in enumerate(caps, start=1):
+    for i, (s, e, text) in enumerate(caps, start=1):
         png = work / f"cap_{i:02d}.png"
-        caption_png(text, png, side)
+        caption_png(text, png)
         inputs += ["-i", str(png)]
         chain.append(f"[{last}][{i}:v]overlay=0:0:enable='between(t,{s:.2f},{e:.2f})'[v{i}]")
         last = f"v{i}"
