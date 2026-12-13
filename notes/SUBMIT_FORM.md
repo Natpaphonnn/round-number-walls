@@ -11,7 +11,7 @@ https://round-number-walls.streamlit.app
 https://github.com/Natpaphonnn/round-number-walls
 
 ## 4. Demo video ≤ 3 min *
-(after deploy/post: upload notes/release_assets/demo_clip_captions.mp4, 2:55)
+(after deploy/post: upload notes/release_assets/demo_clip_voice.mp4, 2:55)
 
 ## 5. Project name + one-line pitch *
 The $1M Wall: Do pump.fun tokens top out just under $1M? A little. About 205 more tokens peaked just under $1M than the trend predicts. But 94.3% of tokens that reached $905k still went past $1M; 95.1% were expected to. One test, fixed in advance, on 100,000 Solana tokens.
@@ -32,6 +32,7 @@ The cohort comes straight from Solana. We read every pump.fun migrate and migrat
 - A small number of pools (22 of 100,020) returned no daily data.
 
 ## 10. Anything Else
+- **Voice-over:** Voice-over is AI-generated (ElevenLabs voice library); script written for this project.
 - **AI assistance:** AI coding agents (Claude Code) wrote the code, the pre-registration text and these write-ups, and an AI reviewer checked the plan and the results. Nat set the question and made the decisions. All results come from the code in this repo.
 - **Pre-registration:** the analysis was pre-registered and git-tagged (prereg-v1 to prereg-v1.4) before any peak was opened. All results in the app, README and video come from one run of that analysis; cohort and call counts come from the logged data collection.
 - **Deviations:** listed in the README and notes/prereg.md:
