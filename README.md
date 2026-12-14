@@ -23,7 +23,7 @@ We fixed the test in advance, then screened 99,998 pump.fun graduates from Augâ€
 
 **Live app:** https://round-number-walls.streamlit.app
 
-**Demo video (2:55):** a narrated walkthrough of the app (link added on submission). Voice-over is AI-generated (ElevenLabs voice library); script written for this project.
+**Demo video (2:55):** a narrated walkthrough of the app: https://youtu.be/090N8ltPUr4. Voice-over is AI-generated (ElevenLabs voice library); script written for this project.
 
 ![Headline chart](docs/screenshots/01_headline.png)
 

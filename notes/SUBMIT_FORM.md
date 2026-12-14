@@ -5,13 +5,13 @@ Ready-to-paste text for each field. Numbers are the reviewed ones (FABLE results
 https://round-number-walls.streamlit.app
 
 ## 2. Tweet Link
-(after deploy/post)
+https://x.com/natpaphon_nat/status/2132373683868246466
 
 ## 3. Public GitHub repository *
 https://github.com/Natpaphonnn/round-number-walls
 
 ## 4. Demo video ≤ 3 min *
-(after deploy/post: upload notes/release_assets/demo_clip_voice.mp4, 2:55)
+https://youtu.be/090N8ltPUr4 (notes/release_assets/demo_clip_voice.mp4, 2:55)
 
 ## 5. Project name + one-line pitch *
 The $1M Wall: Do pump.fun tokens top out just under $1M? A little. About 205 more tokens peaked just under $1M than the trend predicts. But 94.3% of tokens that reached $905k still went past $1M; 95.1% were expected to. One test, fixed in advance, on 100,000 Solana tokens.
