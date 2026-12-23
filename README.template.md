@@ -4,6 +4,8 @@
 
 We checked 100,000 Solana pump.fun graduates against one test fixed in advance.
 
+**Hackathon result:** submitted to CoinGecko × Superteam "Long Tail" (Analytics, Data & Media); not in the top 3 of 907 submissions (winners announced 22 Dec 2026).
+
 > **Verdict: {{RESULT_VERDICT}}.** Normalised wall ratio at $1M: **{{RESULT_W}}** (95% CI {{RESULT_CI}}). {{RESULT_BOUND}}
 
 ## Summary

@@ -21,3 +21,4 @@ notes/release_assets/
 
 # internal hackathon notes (links not for a public repo); kept locally
 notes/00_rules_*.md
+.DS_Store

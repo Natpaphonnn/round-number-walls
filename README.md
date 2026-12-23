@@ -4,6 +4,8 @@
 
 We checked 100,000 Solana pump.fun graduates against one test fixed in advance.
 
+**Hackathon result:** submitted to CoinGecko × Superteam "Long Tail" (Analytics, Data & Media); not in the top 3 of 907 submissions (winners announced 22 Dec 2026).
+
 > **Verdict: Weak wall.** Normalised wall ratio at $1M: **1.19** (95% CI 1.08–1.31). At $1M, the 95% interval puts the wall between 1.08× and 1.31×.
 
 ## Summary
